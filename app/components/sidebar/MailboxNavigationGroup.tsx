@@ -146,9 +146,14 @@ export function MailboxNavigationGroup({
 				<RouterNavLink
 					to={`/folder/${VirtualFolders.ALL_MAIL}`}
 					onClick={(event) => {
-						// 树形语义：点击标签 = 切换展开/收起（不导航）。进入视图走子分类或 ⌘K。
-						event.preventDefault();
-						onExpandedChange(!expanded);
+						// 已选中的前提下再次点击 = 展开/收起；未选中则先导航选中。
+						if (isAllMailPath) {
+							event.preventDefault();
+							onExpandedChange(!expanded);
+							return;
+						}
+						// 延后到微任务：closeSidebar 的同步 store 更新会打断 Link 导航的 transition。
+						queueMicrotask(onNavigate);
 					}}
 					data-folder={VirtualFolders.ALL_MAIL}
 					className="relative flex h-full min-w-0 flex-1 items-center gap-2.5 pl-3.5 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
