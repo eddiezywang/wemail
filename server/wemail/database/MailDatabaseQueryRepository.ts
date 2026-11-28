@@ -1348,6 +1348,9 @@ export class MailDatabaseQueryRepository {
         answered: (Number(row.flags_bits) & 4) !== 0,
         draft: (Number(row.flags_bits) & 8) !== 0,
       },
+      ...(row.snoozed_until_ms !== null
+        ? { snoozedUntil: new Date(Number(row.snoozed_until_ms)).toISOString() }
+        : {}),
     };
   }
 

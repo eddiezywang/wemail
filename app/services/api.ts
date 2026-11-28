@@ -1277,6 +1277,7 @@ function mapWemailMessage(
 		hasAttachments:
 			message.hasAttachments || hasDownloadableAttachments(attachments),
 		attachments,
+		...("snoozedUntil" in message && message.snoozedUntil ? { snoozedUntil: message.snoozedUntil } : {}),
 	};
 }
 
