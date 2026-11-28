@@ -5,11 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { useCurrentAccount } from "~/queries/currentAccount";
-import {
-	useAccountTransitionStore,
-	accountAccentHue,
-	type AccountIdentity,
-} from "~/hooks/useAccountTransitionStore";
+import { useAccountTransitionStore, type AccountIdentity } from "~/hooks/useAccountTransitionStore";
 
 /**
  * Watches the configured account: writes the per-account `--accent` hue and,
@@ -25,14 +21,11 @@ export function useAccountTransition() {
 	const endTransition = useAccountTransitionStore((s) => s.endTransition);
 	const prevRef = useRef<AccountIdentity | null>(null);
 
-	// Accent re-tint whenever the account (id) is known.
-	useEffect(() => {
-		if (!accountId) return;
-		document.documentElement.style.setProperty(
-			"--accent",
-			`hsl(${accountAccentHue(accountId)} 58% 42%)`,
-		);
-	}, [accountId]);
+	// Accent follows the active theme (暖石 = coral orange). Per-account hue
+	// overrides were rejected in review — selection/tags must stay on-theme.
+	// The transition machinery (identity card + crossfade) still fires on
+	// account changes.
+	void accountId;
 
 	// Identity change → transition.
 	const displayName = data?.account?.displayName;

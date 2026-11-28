@@ -167,7 +167,7 @@ describe("MailItem sender avatar", () => {
 		const render1 = render(<MailItem id="a" sender="张三 <zhang@example.com>" subject="Hi" date="10月20日" />);
 		const av1 = screen.getAllByTestId("sender-avatar")[0];
 		expect(av1).toBeTruthy();
-		expect(av1.textContent).toBe("张");
+		expect(av1.textContent).toBe("Z"); // letter from the address local part (consistency)
 		expect(av1.getAttribute("data-sender-hash")).toBe(String(senderGradientKey("张三 <zhang@example.com>")));
 		render1.unmount();
 		// same sender, different props → same hash
