@@ -379,7 +379,7 @@ describe("Sidebar", () => {
 		expect(important).not.toBeNull();
 		expect(invoice).not.toBeNull();
 		expect(important!.className).not.toMatch(/bg-sidebar-active/);
-		expect(important!.className).toMatch(/text-coral/);
+		expect(important!.className).toMatch(/text-[color:var(--accent)]/);
 		expect(important!.querySelector("span span")?.className).toMatch(/bg-edge-3/);
 		expect(invoice!.className).not.toMatch(/bg-sidebar-active/);
 		expect(allMail!.className).not.toMatch(/bg-sidebar-active/);

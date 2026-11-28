@@ -30,10 +30,10 @@
 
 ## 5. 账号切换三件套（account-switching）
 
-- [ ] 5.1 `--accent` 变量接入：账号→色相映射，切换时写入 tokens；侧栏激活态/主按钮/焦点环引用
-- [ ] 5.2 整窗 crossfade：切换时主区一次性 opacity 过渡（200ms，动画后移除 class）
-- [ ] 5.3 `AccountSwitchCard.tsx`：切换时左下滑出旧账号身份卡（头像+名+邮箱+provider 图标），200ms/6px 入场，1.6s 后 120ms 收回
-- [ ] 5.4 回归：切换流程无闪烁、卡片出现/收回时序
+- [x] 5.1 `--accent` 变量接入：账号→色相映射，切换时写入 tokens；侧栏激活态/主按钮/焦点环引用
+- [x] 5.2 整窗 crossfade：切换时主区一次性 opacity 过渡（200ms，动画后移除 class）
+- [x] 5.3 `AccountSwitchCard.tsx`：切换时左下滑出旧账号身份卡（头像+名+邮箱+provider 图标），200ms/6px 入场，1.6s 后 120ms 收回
+- [x] 5.4 回归：切换流程无闪烁、卡片出现/收回时序
 
 ## 6. 单栏⇄双栏自适应（panes-responsive）
 

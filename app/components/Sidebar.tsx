@@ -41,7 +41,9 @@ import { useApplicationMessages } from "~/queries/applicationMessages";
 import { useIntegrationStatus } from "~/queries/integrationStatus";
 import { useWorkbenchNavigation } from "~/components/layout/Workbench";
 import { useEditionFeatures } from "~/hooks/useEditionFeatures";
-
+import { Popover, PopoverTrigger, PopoverPortal } from "~/components/ui/popover";
+import { PopoverContent } from "~/components/ui/popover";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
 const FOLDER_ICON_MAP: Record<string, React.ReactNode> = {
 	[Folders.INBOX]: <Reicon icon={Inbox} size={16} />,
 	[Folders.SENT]: <Reicon icon={PaperPlane} size={16} />,
@@ -354,6 +356,62 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 				)}
 
 				<div className={`border-t border-edge p-2 ${compact ? "flex flex-col items-center gap-1" : "flex items-center gap-1"}`}>
+					<Popover>
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<PopoverTrigger asChild>
+									<button
+										type="button"
+										className={`group flex min-w-0 items-center rounded-md py-1 text-ink-3 transition-colors hover:bg-paper-4 hover:text-ink ${compact ? "h-9 w-9 justify-center px-0" : "flex-1 gap-2 px-1.5"}`}
+										aria-label={`账号 — ${displayName}`}
+										data-testid="sidebar-account-menu"
+									>
+										<SenderAvatar sender={currentAccount?.account?.emailAddress ?? displayName} size={compact ? 26 : 28} />
+										<span className={compact ? "sr-only" : "min-w-0 flex-1 text-left"}>
+											<span className="block truncate text-xs font-semibold text-ink">{displayName}</span>
+										</span>
+									</button>
+								</PopoverTrigger>
+							</TooltipTrigger>
+							<TooltipPortal>
+								<TooltipContent side={compact ? "right" : "top"}>账号</TooltipContent>
+							</TooltipPortal>
+						</Tooltip>
+						<PopoverPortal>
+							<PopoverContent
+								align="start"
+								side="top"
+								sideOffset={8}
+								className="w-64 rounded-xl border border-edge bg-paper-2/95 p-1 shadow-[var(--shadow-3)] backdrop-blur"
+								data-testid="sidebar-account-menu-content"
+							>
+								<div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+									<SenderAvatar sender={currentAccount?.account?.emailAddress ?? displayName} size={30} />
+									<span className="min-w-0">
+										<span className="block truncate text-sm font-medium text-ink">{displayName}</span>
+										<span className="block truncate text-meta text-ink-3">{currentAccount?.account?.emailAddress ?? ""}</span>
+									</span>
+								</div>
+								<div className="my-1 h-px bg-edge" aria-hidden />
+								<button
+									type="button"
+									onClick={() => openSettings("account")}
+									className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink"
+								>
+									<Reicon icon={Gear} size={15} />
+									设置
+								</button>
+								<button
+									type="button"
+									onClick={() => openSettings("account")}
+									className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink"
+								>
+									<Reicon icon={Users} size={15} />
+									更换账号
+								</button>
+							</PopoverContent>
+						</PopoverPortal>
+					</Popover>
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<button
