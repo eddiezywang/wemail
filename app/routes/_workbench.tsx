@@ -487,7 +487,7 @@ function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zo
 					<span key={z.key} className="inline-flex items-center">
 						{i > 0 ? <span className="mx-1 text-ink-3">和</span> : null}
 						<span className="inline-flex items-center">
-							<span className="mr-1.5 inline-flex -space-x-1.5">
+							<span className="mr-1.5 inline-flex -space-x-1.5 translate-y-[3px] items-center align-middle">
 								{z.senders.map((s, j) => (
 									<SenderAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
 								))}

@@ -38,10 +38,14 @@ export const useAccountTransitionStore = create<AccountTransitionState>((set) =>
 }));
 
 /** Deterministic accent hue for an account id (design contract: per-account re-tint). */
+const ACCENT_HUES = [14, 22, 32, 45, 78, 100, 130, 158, 172, 190, 205, 215];
+
+/** Deterministic accent hue for an account id (design contract: per-account
+ * re-tint, never violet — hues restricted to coral/amber/green/teal/steel). */
 export function accountAccentHue(id: string): number {
 	let hash = 5381;
 	for (let i = 0; i < id.length; i++) {
 		hash = ((hash << 5) + hash + id.charCodeAt(i)) | 0;
 	}
-	return Math.abs(hash) % 360;
+	return ACCENT_HUES[Math.abs(hash) % ACCENT_HUES.length];
 }
