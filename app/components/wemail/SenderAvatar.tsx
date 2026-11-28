@@ -4,9 +4,11 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 /**
- * Deterministic fallback avatar for senders without a real photo: a pastel
- * gradient (hashed from the sender name) with the sender's initial. Same
- * sender → same gradient everywhere (list rows, greeting badges, account card).
+ * Deterministic fallback avatar for senders without a real photo. Identity
+ * = the EMAIL ADDRESS (so "Qoder <notice@qoder.com>" and the bare
+ * "notice@qoder.com" render the same avatar), pastel gradient hashed from
+ * the address, letter from the local part. Same sender → same avatar
+ * everywhere (list rows, greeting badges, palette, reader header).
  * Gradients avoid violet hues per the design contract.
  */
 
@@ -25,29 +27,27 @@ const PALETTE: ReadonlyArray<readonly [string, string]> = [
 	["#d9c9a8", "#b39c72"], // sand
 ];
 
-export function senderGradientKey(name: string): number {
+/** The email address part of `"Name" <a@b.c>` / `Name <a@b.c>` / bare forms. */
+export function senderAddress(sender: string): string {
+	const angled = sender.match(/<([^>]+)>/);
+	if (angled) return angled[1].trim().toLowerCase();
+	if (sender.includes("@")) return sender.trim().toLowerCase();
+	return sender.trim().toLowerCase();
+}
+
+export function senderGradientKey(sender: string): number {
 	let hash = 5381;
-	const s = name.trim().toLocaleLowerCase();
+	const s = senderAddress(sender);
 	for (let i = 0; i < s.length; i++) {
 		hash = ((hash << 5) + hash + s.charCodeAt(i)) | 0;
 	}
 	return Math.abs(hash) % PALETTE.length;
 }
 
-/** Display name out of `"Name" <a@b.c>` / `Name <a@b.c>` / bare address forms. */
-export function senderDisplayName(sender: string): string {
-	const quoted = sender.match(/"([^"]+)"/);
-	if (quoted) return quoted[1];
-	const angled = sender.match(/^([^<]*)</);
-	if (angled && angled[1].trim()) return angled[1].trim();
-	const at = sender.indexOf("@");
-	if (at > 0) return sender.slice(0, at);
-	return sender;
-}
-
 export function senderInitial(sender: string): string {
-	const name = senderDisplayName(sender);
-	const ch = Array.from(name.trim()).find((c) => /\p{L}|\p{N}/u.test(c));
+	const address = senderAddress(sender);
+	const local = address.split("@")[0] ?? "";
+	const ch = Array.from(local).find((c) => /\p{L}|\p{N}/u.test(c));
 	return (ch ?? "?").toLocaleUpperCase();
 }
 
