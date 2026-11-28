@@ -54,3 +54,13 @@
 - [x] 8.2 package.json 版本 → 1.1.6-dev
 - [x] 8.3 `npm run package:desktop:dir` 构建解包版并启动
 - [x] 8.4 openspec validate --strict 通过
+
+## 9. 追加交互（动效反推循环 2026-11-29）
+
+- [x] 9.1 发送胶囊对齐 Fog 60fps 实测：✓已发送绿勾 + 1400ms 保持、入场 150ms 原位淡入、120ms 阶段 crossfade、250ms 退场（commit 311952a；宽度收缩按契约跳过）
+- [x] 9.2 动效 token 统一：`--duration-base` 200ms、浮层/view-transition 切 `--ease-ui` 契约曲线；加载循环保留 ease-out-quart（commit dd99e68）
+- [x] 9.3 稍后回来标签（B-11）：过期 snoozedUntil 即标记，端到端透传 toSummary→schema→Email→MailItem（commit 05cddfa）
+- [x] 9.4 待读区按月归档（B-14）：跨月插入月份子头,单月不加噪,折叠键 zone:reading:<y>-<m>（commit 3fa81dc）
+- [x] 9.5 Greeting 计数 odometer 滚动：per-digit translateY,300ms 契约缓动（commit eead4c2）
+- [x] 9.6 列表滚动位置记忆：验收通过——列表常驻不卸载,开合详情行高变化但 scrollTop 保持,返回列表即原位（现有系统,无新代码）
+- [x] 9.7 跳过：B-13 内联动作 chips（需反垃圾建议数据源）、纯字符状态语言（设计口味需用户拍板）
