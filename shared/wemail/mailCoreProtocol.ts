@@ -320,6 +320,7 @@ export interface MailCoreMessageSummary {
   sentAt?: string;
   hasAttachments: boolean;
   flags: MailFlags;
+  snoozedUntil?: string;
   invoiceDetected?: boolean;
   invoiceStatusTag?: string;
   invoiceStatusState?: InvoiceMailState;
@@ -367,6 +368,7 @@ export const MailCoreListResultSchema = z.object({
     sentAt: z.string().optional(),
     hasAttachments: z.boolean(),
     flags: MailCoreFlagsSchema,
+    snoozedUntil: z.string().optional(),
     invoiceDetected: z.boolean().optional(),
     invoiceStatusTag: z.string().optional(),
     invoiceStatusState: z.string().optional(),

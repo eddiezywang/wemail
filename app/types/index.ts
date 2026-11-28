@@ -59,6 +59,7 @@ export interface Email {
 	attachments?: Attachment[];
 	hasAttachments?: boolean;
 	snippet?: string | null;
+	snoozedUntil?: string;
 	invoiceDetected?: boolean;
 	invoiceStatusTag?: string | null;
 	invoiceStatusState?: import("../../shared/wemail/invoice").InvoiceMailState | null;

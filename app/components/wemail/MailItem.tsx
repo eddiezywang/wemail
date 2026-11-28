@@ -37,6 +37,8 @@ export interface MailItemProps {
 	snippet: string;
 	highlightTerms?: string[];
 	date: string | Date;
+	/** Present-and-past ⇒ row renders the 稍后回来 label (对标 "Back from later"). */
+	snoozedUntil?: string;
 	unread?: boolean;
 	hasAttachment?: boolean;
 	aiStatus?: MailItemAIStatus;
@@ -134,6 +136,7 @@ function MailItemBase({
 	subject,
 	highlightTerms,
 	date,
+	snoozedUntil,
 	unread,
 	hasAttachment,
 	aiStatus = "none",
@@ -160,6 +163,17 @@ function MailItemBase({
 	const handleActivate = () => {
 		onClick?.(id);
 	};
+	// 对标 “Back from later”: a returned snooze keeps its past snoozedUntil
+	// (reads expire it without a cleanup write), so past-date + present ⇒ label.
+	const backFromLater = !!snoozedUntil && new Date(snoozedUntil).getTime() <= Date.now();
+	const backFromLaterLabel = backFromLater ? (
+		<span
+			data-testid="mail-item-back-from-later"
+			className="shrink-0 rounded-full border border-edge px-1.5 text-meta leading-4 text-ink-3"
+		>
+			稍后回来
+		</span>
+	) : null;
 	const renderSignals = () => {
 		if (!hasSignals) return null;
 		return (
@@ -276,6 +290,7 @@ function MailItemBase({
 							>
 								{renderHighlightedText(subject, highlightTerms)}
 						</span>
+						{backFromLaterLabel}
 						<span className="mail-item-signals-inline contents">{renderSignals()}</span>
 						<div className="pointer-events-none relative shrink-0">
 							<span className={`text-meta tabular-nums transition-opacity ${unread ? "text-ink-2" : "text-ink-3"} ${onToggleStar || onArchive || onDelete || onToggleRead ? isHovered ? "opacity-0" : "" : ""}`}>
@@ -310,6 +325,7 @@ function MailItemBase({
 							>
 								{renderHighlightedText(subject, highlightTerms)}
 							</div>
+							{backFromLaterLabel}
 							{renderSignals()}
 					</div>
 				</div>
@@ -390,6 +406,7 @@ function mailItemPropsEqual(prev: MailItemProps, next: MailItemProps): boolean {
 		prev.subject === next.subject &&
 		prev.snippet === next.snippet &&
 		prev.date === next.date &&
+		prev.snoozedUntil === next.snoozedUntil &&
 		prev.highlightTerms === next.highlightTerms &&
 		prev.style?.top === next.style?.top &&
 		prev.style?.height === next.style?.height &&
