@@ -50,7 +50,7 @@
 
 ## 8. 收尾
 
-- [ ] 8.1 全量 renderer 测试 + typecheck 绿
+- [x] 8.1 全量 renderer 测试 + typecheck 绿
 - [ ] 8.2 package.json 版本 → 1.1.6-dev
 - [ ] 8.3 `npm run package:desktop:dir` 构建解包版并启动
 - [ ] 8.4 openspec validate --strict 通过
