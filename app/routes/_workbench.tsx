@@ -15,6 +15,7 @@
 
 import { hasPendingMailReceiptTrace, recordMailReceiptPaint } from "~/lib/mailReceiptTrace";
 import { useAccountSignaturePreference } from "~/hooks/useAccountSignaturePreferences";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/PaperPlaneTilt";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { ArchiveIcon } from "@phosphor-icons/react/Archive";
 import { ArticleIcon } from "@phosphor-icons/react/Article";
@@ -465,7 +466,7 @@ const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof Magnifyi
  * reference-style home greeting: time-of-day salutation + per-zone counts whose
  * numbers are preceded by up to three stacked sender avatar badges.
  */
-function HomeGreeting({ accountName, zones }: { accountName: string; zones: ZoneSummary[] }) {
+function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean }) {
 	const hour = new Date().getHours();
 	const greet = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
 	const active = zones.filter((z) => z.count > 0);
@@ -473,6 +474,12 @@ function HomeGreeting({ accountName, zones }: { accountName: string; zones: Zone
 		<div className="pt-3">
 			<p className="text-title font-semibold text-ink">
 				{greet}{accountName ? `，${accountName}` : ""}。
+				{syncing ? (
+					<span className="ml-2 inline-flex items-center gap-1 text-ui font-normal text-ink-3" data-testid="home-syncing">
+						<PaperPlaneTiltIcon size={13} weight="fill" className="wm-plane-float" />
+						正在同步邮件…
+					</span>
+				) : null}
 			</p>
 			<p className="mt-1 flex flex-wrap items-center text-ui text-ink-2">
 				你有
@@ -1865,7 +1872,7 @@ export function MessageListView({
 								style={{ top: row.top, height: row.height }}
 								data-testid="home-greeting"
 							>
-								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} />
+								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} />
 							</div>
 						) : row.kind === "header" ? (
 							<div
