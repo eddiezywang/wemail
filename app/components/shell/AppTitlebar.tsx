@@ -86,7 +86,7 @@ export function AppTitlebar() {
 				className={`flex h-full items-center gap-1.5 ${isMac ? "pl-20" : "pl-3"}`}
 			>
 				<BrandMark size={16} className="shrink-0" />
-				<span className="text-meta font-medium text-ink-2">
+				<span className="text-ui font-semibold tracking-[0.01em] text-ink" style={{ fontFamily: "var(--font-serif-display)" }}>
 					{zhCN.appName}
 				</span>
 			</div>
