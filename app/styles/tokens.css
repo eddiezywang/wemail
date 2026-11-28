@@ -44,6 +44,7 @@
   --color-coral-2: #8f371f;
   --color-coral-strong: #742916;
   --color-coral-bg: #f9e8e0;
+  --accent: var(--color-coral);
   --color-amber: #8a611a;
   --color-amber-bg: #fdf3d9;
   --color-green: #5f7a4a;

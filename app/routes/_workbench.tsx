@@ -92,6 +92,8 @@ import { useListCategories, type ListCategory } from "~/queries/listCategories";
 import api from "~/services/api";
 import { ApiError } from "~/services/api";
 import { SendStatusCapsule } from "~/components/compose/SendStatusCapsule";
+import { AccountSwitchCard } from "~/components/sidebar/AccountSwitchCard";
+import { useAccountTransition } from "~/hooks/useAccountTransition";
 import {
 	dispatchMailAuthRequired,
 	isMailCredentialInvalidBody,
@@ -239,6 +241,7 @@ function WorkspaceOverlays() {
 	const isCommandPaletteOpen = useUIStore((state) => state.isCommandPaletteOpen);
 	const location = useLocation();
 	const styleManagerOpen = new URLSearchParams(location.search).get("compose") === "styles";
+	useAccountTransition();
 
 	useEffect(() => {
 		if (isSettingsOpen) return;
@@ -252,6 +255,7 @@ function WorkspaceOverlays() {
 				{isComposing ? <ComposePanel /> : null}
 				{isComposeModalOpen ? <ComposeEmail /> : null}
 				<SendStatusCapsule />
+				<AccountSwitchCard />
 				{styleManagerOpen ? <ComposeStyleManagerDialog /> : null}
 			</Suspense>
 			<Suspense fallback={isSettingsOpen ? (

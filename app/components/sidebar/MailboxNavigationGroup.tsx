@@ -19,7 +19,7 @@ function countBadge(count: number | undefined, active: boolean) {
 	return (
 		<span
 			className={`min-w-7 text-right text-caption font-medium tabular-nums ${
-				active ? "text-coral" : "text-ink-3"
+				active ? "text-[color:var(--accent)]" : "text-ink-3"
 			}`}
 		>
 			{count}
@@ -45,8 +45,8 @@ function SecondaryLink({
 	active: boolean;
 	tone?: "default" | "system" | "user";
 }) {
-	const activeTone = tone === "user" ? "text-blue" : "text-coral";
-	const iconTone = tone === "user" ? "text-blue" : tone === "system" ? "text-coral" : "text-ink-3";
+	const activeTone = tone === "user" ? "text-blue" : "text-[color:var(--accent)]";
+	const iconTone = tone === "user" ? "text-blue" : tone === "system" ? "text-[color:var(--accent)]" : "text-ink-3";
 	return (
 		<RouterNavLink
 			to={to}
@@ -130,7 +130,7 @@ export function MailboxNavigationGroup({
 			<div
 				className={`group/all-mail relative flex h-10 w-full items-center rounded-md text-ui transition-colors ${
 					allMailActive
-						? "text-coral"
+						? "text-[color:var(--accent)]"
 						: "text-ink-2 hover:bg-sidebar-hover hover:text-ink"
 				}`}
 			>
