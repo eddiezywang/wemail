@@ -30,7 +30,7 @@ export default function EmailActionBar({ onDone, onLater, onStar, starred, onRep
 	const item =
 		"group relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-ui font-medium text-ink transition-colors duration-150 hover:bg-ink/5 active:scale-[.985] transition-transform motion-reduce:active:scale-none";
 	const kbd =
-		"inline-flex h-4 min-w-4 items-center justify-center rounded border border-edge px-0.5 text-[10px] font-normal leading-none text-ink/45 group-hover:text-ink/70 transition-colors duration-150";
+		"inline-flex h-4 min-w-4 items-center justify-center rounded border border-edge px-0.5 text-meta font-normal leading-none text-ink/45 group-hover:text-ink/70 transition-colors duration-150";
 
 	return (
 		<div
