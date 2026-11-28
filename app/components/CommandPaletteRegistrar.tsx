@@ -132,6 +132,50 @@ export default function CommandPaletteRegistrar() {
 				handler: () => navigateRequest("previous"),
 			},
 
+			// ---------- 直达 (GoTo; ⌘K empty-query navigation group) ----------
+			{
+				id: "goto.inbox",
+				title: "收件箱",
+				section: "直达",
+				handler: () => navigate("/"),
+			},
+			{
+				id: "goto.later",
+				title: "稍后",
+				section: "直达",
+				handler: () => navigate("/folder/snoozed"),
+			},
+			{
+				id: "goto.starred",
+				title: "星标",
+				section: "直达",
+				handler: () => navigate("/folder/starred"),
+			},
+			{
+				id: "goto.allmail",
+				title: "所有邮件",
+				section: "直达",
+				handler: () => navigate("/folder/all-mail"),
+			},
+			{
+				id: "goto.sent",
+				title: "已发送",
+				section: "直达",
+				handler: () => navigate("/folder/sent"),
+			},
+			{
+				id: "goto.drafts",
+				title: "草稿",
+				section: "直达",
+				handler: () => navigate("/folder/draft"),
+			},
+			{
+				id: "goto.settings",
+				title: "设置",
+				section: "直达",
+				handler: () => useUIStore.getState().openSettings(),
+			},
+
 			// ---------- Actions ----------
 			{
 				id: "action.reply",
