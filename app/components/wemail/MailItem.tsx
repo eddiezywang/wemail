@@ -31,6 +31,8 @@ export interface MailItemProps {
 	className?: string;
 	style?: CSSProperties;
 	sender: string;
+	/** 原始 sender（含 <addr>）——头像散列用；缺省回退 sender 显示名。 */
+	senderKey?: string;
 	subject: string;
 	snippet: string;
 	highlightTerms?: string[];
@@ -128,6 +130,7 @@ function MailItemBase({
 	className,
 	style,
 	sender,
+	senderKey,
 	subject,
 	highlightTerms,
 	date,
@@ -248,7 +251,7 @@ function MailItemBase({
 				</div>
 			) : null}
 			<div className="flex min-w-0 flex-1 items-center px-2 py-2.5 text-left">
-				<SenderAvatar sender={sender} size={28} className="mr-2" />
+				<SenderAvatar sender={senderKey ?? sender} size={28} className="mr-2" />
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<div className="flex min-w-0 items-center gap-2">
 						<span
@@ -383,6 +386,7 @@ function mailItemPropsEqual(prev: MailItemProps, next: MailItemProps): boolean {
 		prev.menuOpen === next.menuOpen &&
 		prev.className === next.className &&
 		prev.sender === next.sender &&
+		prev.senderKey === next.senderKey &&
 		prev.subject === next.subject &&
 		prev.snippet === next.snippet &&
 		prev.date === next.date &&
