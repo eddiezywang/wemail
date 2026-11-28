@@ -492,7 +492,7 @@ function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zo
 					</span>
 				) : null}
 			</p>
-			<p className="mt-1 flex flex-wrap items-center text-ui text-ink-2">
+			<p className={active.length === 0 ? "hidden" : "mt-1 flex flex-wrap items-center text-ui text-ink-2"}>
 				你有
 				{active.map((z, i) => (
 					<span key={z.key} className="inline-flex items-center">
@@ -1740,13 +1740,25 @@ export function MessageListView({
 						</>
 					)}
 				</div>
+				<MailFilterPopover>
+					<Button
+						variant="ghost"
+						size="sm"
+						className="h-10 w-10 shrink-0 rounded-full p-0 text-ink-3 hover:bg-paper-3 hover:text-ink data-[state=open]:bg-paper-3 data-[state=open]:text-ink"
+						aria-label="筛选邮件"
+						data-testid="list-filter"
+					>
+						<FunnelSimpleIcon size={16} />
+						<FilterActiveDot />
+					</Button>
+				</MailFilterPopover>
 				{canUseDigest ? (
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
 								variant="ghost"
 								size="sm"
-								className="h-10 w-10 shrink-0 rounded-full p-0 text-coral-2 transition-colors hover:bg-paper-3 hover:text-coral-strong @max-[380px]/mail-list:hidden"
+								className="relative ml-auto h-10 w-10 shrink-0 rounded-full p-0 text-coral-2 transition-colors hover:bg-paper-3 hover:text-coral-strong @max-[380px]/mail-list:hidden"
 								onClick={openSummaryCenter}
 								aria-label="打开智能中心"
 								title="打开智能中心"
@@ -1757,18 +1769,6 @@ export function MessageListView({
 						<TooltipContent>智能中心</TooltipContent>
 					</Tooltip>
 				) : null}
-				<MailFilterPopover>
-					<Button
-						variant="ghost"
-						size="sm"
-						className="relative ml-auto h-10 w-10 shrink-0 rounded-full p-0 text-ink-3 hover:bg-paper-3 hover:text-ink data-[state=open]:bg-paper-3 data-[state=open]:text-ink"
-						aria-label="筛选邮件"
-						data-testid="list-filter"
-					>
-						<FunnelSimpleIcon size={16} />
-						<FilterActiveDot />
-					</Button>
-				</MailFilterPopover>
 			</div>
 			<MailFilterChips />
 			{(markAllReadParams && !urlQuery) || markAllReadProgress !== null ? <div className="flex min-h-9 shrink-0 items-center gap-3 border-b border-edge-2 px-3">
