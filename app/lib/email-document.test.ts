@@ -87,7 +87,8 @@ describe("prepareEmailDocument", () => {
 		});
 
 		expect(result).toContain("html { background: #f6f3ec; color-scheme: light; }");
-		expect(result).toContain("max-width: 72ch");
+		expect(result).toContain("overflow: hidden;");
+		expect(result).not.toContain("margin-inline: auto");
 		expect(result).not.toContain("border-radius: 10px");
 	});
 
