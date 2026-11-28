@@ -669,7 +669,8 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 			void deliverNow().then((ok) => {
 				if (ok) {
 					useSendStatusStore.getState().finishDone();
-					window.setTimeout(() => useSendStatusStore.getState().close(), 1600);
+					// ✓已发送 holds ~1.4s before fading (Fog 实测 60fps: 7.57→~8.9s)
+					window.setTimeout(() => useSendStatusStore.getState().close(), 1400);
 				} else {
 					useSendStatusStore.getState().close();
 				}

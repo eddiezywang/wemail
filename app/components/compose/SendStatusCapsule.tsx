@@ -6,24 +6,37 @@
 import { useEffect, useState } from "react";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/PaperPlaneTilt";
+import { CheckIcon } from "@phosphor-icons/react/Check";
 import { useSendStatusStore } from "~/hooks/useSendStatusStore";
 
 /**
  * Fog-style top-center send-status pill: spinner + 正在发送 + 撤销 during the
- * undo window, then paper-plane 正在发送, then a brief 已加入发件队列. Enters
- * once on mount (150/120ms, UI ease); only transform/opacity animate.
+ * undo window, then paper-plane 正在发送, then ✓ 已发送 (green check).
+ * Timings measured from Fog @60fps (WEMAIL-FOG-ZAYNHAO-ANALYSIS §7):
+ * entry ≈150ms fade-in-place; phase swap = 120ms content crossfade (Fog also
+ * collapses pill width — skipped: contract animates transform/opacity only);
+ * exit ≈250ms fade.
  */
 export function SendStatusCapsule() {
 	const phase = useSendStatusStore((s) => s.phase);
 	const onUndo = useSendStatusStore((s) => s.onUndo);
+	const [render, setRender] = useState<boolean | null>(null);
 	const [entered, setEntered] = useState(false);
 
 	useEffect(() => {
-		const id = requestAnimationFrame(() => setEntered(true));
-		return () => cancelAnimationFrame(id);
-	}, []);
+		if (phase) {
+			setRender(true);
+			const id = requestAnimationFrame(() => setEntered(true));
+			return () => cancelAnimationFrame(id);
+		}
+		// phase → null: play the ~250ms exit fade, then unmount.
+		setEntered(false);
+		const t = render ? window.setTimeout(() => setRender(false), 250) : undefined;
+		return () => window.clearTimeout(t);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [phase]);
 
-	if (!phase) return null;
+	if (!render) return null;
 
 	return (
 		<div
@@ -35,9 +48,13 @@ export function SendStatusCapsule() {
 		>
 			<div
 				className={`flex items-center gap-2.5 rounded-full border border-edge bg-paper-2/95 px-4 py-2 text-ui shadow-[var(--shadow-3)] backdrop-blur
-					transition-[opacity,transform] duration-200 ease-[cubic-bezier(.2,.8,.2,1)]
-					motion-reduce:transition-none ${entered ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2"}`}
+					transition-opacity duration-150 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none
+					${entered ? "opacity-100" : "opacity-0"}`}
 			>
+				<span
+					key={phase}
+					className="flex items-center gap-2.5 motion-safe:animate-[wm-capsule-swap_120ms_cubic-bezier(.2,.8,.2,1)]"
+				>
 				{phase === "hold" ? (
 					<>
 						<CircleNotchIcon size={14} weight="bold" className="shrink-0 animate-spin motion-reduce:animate-none text-ink/60" />
@@ -58,10 +75,15 @@ export function SendStatusCapsule() {
 					</>
 				) : (
 					<>
-						<PaperPlaneTiltIcon size={14} weight="fill" className="shrink-0 text-ink/60" />
-						<span className="font-medium text-ink">{phase === "delivering" ? "正在发送" : "已加入发件队列"}</span>
+						{phase === "done" ? (
+							<CheckIcon size={14} weight="bold" className="shrink-0 text-green" />
+						) : (
+							<PaperPlaneTiltIcon size={14} weight="fill" className="shrink-0 text-ink/60" />
+						)}
+						<span className="font-medium text-ink">{phase === "delivering" ? "正在发送" : "已发送"}</span>
 					</>
 				)}
+				</span>
 			</div>
 		</div>
 	);
