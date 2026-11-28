@@ -70,6 +70,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import EmptyState from "~/components/wemail/EmptyState";
 import { MailItem, type MailItemTag } from "~/components/wemail/MailItem";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
 import MailContextMenu, { type MailMenuAnchor } from "~/components/wemail/MailContextMenu";
 import MailFilterPopover, { MailFilterChips } from "~/components/wemail/MailFilterPopover";
 import { useUIStore } from "~/hooks/useUIStore";
@@ -440,11 +441,13 @@ function bucketEmailsByDate(emails: Email[]): DateBucket[] {
 
 type VirtualMailRow =
 	| { kind: "header"; key: string; bucketKey: string; label: string; count: number; top: number; height: number; collapsed: boolean }
+	| { kind: "greeting"; key: string; top: number; height: number; zones: ZoneSummary[] }
 	| { kind: "mail"; key: string; email: Email; top: number; height: number };
 
 const DATE_HEADER_HEIGHT = 44;
 const MAIL_ROW_COMPACT_HEIGHT = 48;
 const MAIL_ROW_EXPANDED_HEIGHT = 64;
+const GREETING_ROW_HEIGHT = 84;
 
 /** Search scope presets surfaced in the list-toolbar search box. */
 const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof MagnifyingGlassIcon }> = [
@@ -454,20 +457,123 @@ const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof Magnifyi
 	{ value: "address", label: "联系人", icon: UserIcon },
 ];
 
+/**
+ * Fog-style home greeting: time-of-day salutation + per-zone counts whose
+ * numbers are preceded by up to three stacked sender avatar badges.
+ */
+function HomeGreeting({ accountName, zones }: { accountName: string; zones: ZoneSummary[] }) {
+	const hour = new Date().getHours();
+	const greet = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
+	const active = zones.filter((z) => z.count > 0);
+	return (
+		<div className="pt-3">
+			<p className="text-title font-semibold text-ink">
+				{greet}{accountName ? `，${accountName}` : ""}。
+			</p>
+			<p className="mt-1 flex flex-wrap items-center text-ui text-ink-2">
+				你有
+				{active.map((z, i) => (
+					<span key={z.key} className="inline-flex items-center">
+						{i > 0 ? <span className="mx-1 text-ink-3">和</span> : null}
+						<span className="inline-flex items-center">
+							<span className="mr-1.5 inline-flex -space-x-1.5">
+								{z.senders.map((s, j) => (
+									<SenderAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
+								))}
+							</span>
+							<span className="font-medium text-ink">{z.count}</span>
+							<span className="mx-0.5">{z.unit}</span>
+						</span>
+					</span>
+				))}
+				。
+			</p>
+		</div>
+	);
+}
+
 function mailRowHeight(detailOpen: boolean): number {
 	// The list density follows the detail column as a whole, not the selected
 	// row, so opening a message never makes the neighboring rows jump.
 	return detailOpen ? MAIL_ROW_EXPANDED_HEIGHT : MAIL_ROW_COMPACT_HEIGHT;
 }
 
+// ---------- Fog-style home zones (来信 / 待读 / 通知) ----------
+
+// ponytail: client-side heuristic (bare-address / notification-ish senders →
+// notifications; person-like display names → letters; the rest → reading).
+// Backend mail_system_categories membership is a server follow-up.
+const NOTIFICATION_SENDER_RE = /no[-_. ]?reply|donotreply|notifi|noreply|alert|daemon|postmaster|mailer|security|verify|account[-_ ]?notice|billing|invoice|receipt|remind|calendar|cron|system/i;
+const NEWSLETTER_HINT_RE = /周刊| newsletter|digest|weekly|monthly|daily|blog|订阅|insight|changelog|release|roundup|report|updates|news/i;
+
+type HomeZone = "letters" | "reading" | "notifications";
+const HOME_ZONES: Array<{ key: HomeZone; label: string; unit: string }> = [
+	{ key: "letters", label: "来信", unit: "封来信" },
+	{ key: "reading", label: "待读", unit: "篇待读" },
+	{ key: "notifications", label: "通知", unit: "条通知" },
+];
+
+interface ZoneSummary {
+	key: HomeZone;
+	label: string;
+	unit: string;
+	count: number;
+	senders: string[];
+}
+
+function classifyInboxZone(email: Email): HomeZone {
+	const raw = (email.sender ?? "").trim();
+	const bare = /^\S+@\S+\.\S+$/.test(raw.replace(/^".*"\s*/, "")) && !/^"/.test(raw) && !raw.includes(" <");
+	if (bare || NOTIFICATION_SENDER_RE.test(raw)) return "notifications";
+	if (NEWSLETTER_HINT_RE.test(raw) || NEWSLETTER_HINT_RE.test(email.subject ?? "")) return "reading";
+	return "letters";
+}
+
+function summarizeZones(emails: Email[]): ZoneSummary[] {
+	const acc = new Map<HomeZone, ZoneSummary>();
+	for (const zone of HOME_ZONES) {
+		acc.set(zone.key, { ...zone, count: 0, senders: [] });
+	}
+	for (const email of emails) {
+		const zone = acc.get(classifyInboxZone(email));
+		if (!zone) continue;
+		zone.count += 1;
+		if (zone.senders.length < 3) zone.senders.push(email.sender ?? "");
+	}
+	return HOME_ZONES.map((z) => acc.get(z.key)!);
+}
+
+function bucketEmailsByZone(emails: Email[]): DateBucket[] {
+	const buckets = new Map<HomeZone, DateBucket>();
+	for (const zone of HOME_ZONES) {
+		buckets.set(zone.key, { key: `zone:${zone.key}`, label: zone.label, emails: [] });
+	}
+	for (const email of emails) {
+		buckets.get(classifyInboxZone(email))!.emails.push(email);
+	}
+	return HOME_ZONES.map((z) => buckets.get(z.key)!).filter((b) => b.emails.length > 0);
+}
+
 function layoutVirtualMailRows(
 	emails: Email[],
 	collapsedBuckets: ReadonlySet<string>,
 	detailOpen: boolean,
+	opts?: { grouping?: "date" | "zone"; greeting?: boolean },
 ) {
 	const rows: VirtualMailRow[] = [];
 	let top = 0;
-	for (const bucket of bucketEmailsByDate(emails)) {
+	if (opts?.greeting) {
+		rows.push({
+			kind: "greeting",
+			key: "home-greeting",
+			top,
+			height: GREETING_ROW_HEIGHT,
+			zones: summarizeZones(emails),
+		});
+		top += GREETING_ROW_HEIGHT;
+	}
+	const buckets = opts?.grouping === "zone" ? bucketEmailsByZone(emails) : bucketEmailsByDate(emails);
+	for (const bucket of buckets) {
 		rows.push({
 			kind: "header",
 			key: `header:${bucket.key}`,
@@ -1045,9 +1151,13 @@ export function MessageListView({
 			});
 		});
 	}, [query]);
+	const homeGrouping = folder === Folders.INBOX;
 	const virtualMailLayout = useMemo(
-		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null),
-		[emails, collapsedBuckets, selectedEmailId],
+		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
+			grouping: homeGrouping ? "zone" : "date",
+			greeting: homeGrouping,
+		}),
+		[emails, collapsedBuckets, selectedEmailId, homeGrouping],
 	);
 	const visibleVirtualRows = useMemo(() => {
 		const overscan = 240;
@@ -1744,7 +1854,16 @@ export function MessageListView({
 						}}
 						data-testid="virtual-mail-list"
 					>
-						{visibleVirtualRows.map((row, rowIndex) => row.kind === "header" ? (
+						{visibleVirtualRows.map((row, rowIndex) => row.kind === "greeting" ? (
+							<div
+								key={row.key}
+								className="absolute left-0 right-0 px-4"
+								style={{ top: row.top, height: row.height }}
+								data-testid="home-greeting"
+							>
+								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} />
+							</div>
+						) : row.kind === "header" ? (
 							<div
 								key={row.key}
 								className="absolute left-0 right-0 flex items-center px-3 text-meta font-semibold tracking-[0.01em] text-ink-3"
