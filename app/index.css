@@ -1011,3 +1011,10 @@ textarea,
 		animation: none;
 	}
 }
+
+/* Send capsule phase swap: opacity-only crossfade (the reference client also collapses pill
+   width — skipped, contract animates transform/opacity only). */
+@keyframes wm-capsule-swap {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
