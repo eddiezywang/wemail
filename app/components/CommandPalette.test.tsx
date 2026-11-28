@@ -1,15 +1,29 @@
 // Copyright (c) 2026 Cloudflare, Inc.
+// Modified for WeMail.
 // Licensed under the Apache 2.0 license found in the LICENSE file or at:
 //     https://opensource.org/licenses/Apache-2.0
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CommandPalette from "./CommandPalette";
 import { useUIStore } from "~/hooks/useUIStore";
 import {
 	_clearAllCommandsForTesting,
 	registerCommand,
 } from "~/lib/commandPalette";
+
+function renderPalette(ui: React.ReactElement) {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	return render(
+		<MemoryRouter initialEntries={["/"]}>
+			<QueryClientProvider client={client}>{ui}</QueryClientProvider>
+		</MemoryRouter>,
+	);
+}
 
 describe("CommandPalette", () => {
 	beforeEach(() => {
@@ -39,7 +53,12 @@ describe("CommandPalette", () => {
 			handler: second,
 		});
 
-		render(<CommandPalette />);
+		renderPalette(<CommandPalette />);
+
+		// Non-empty query shows the 命令 group with the registered commands.
+		fireEvent.change(screen.getByTestId("command-palette-input"), {
+			target: { value: "command" },
+		});
 
 		act(() => {
 			fireEvent.click(screen.getByRole("option", { name: "Second command" }));
@@ -52,8 +71,12 @@ describe("CommandPalette", () => {
 	it("does not run a command while Enter commits IME input", async () => {
 		const handler = vi.fn();
 		registerCommand({ id: "test.search", title: "搜索邮件", handler });
-		render(<CommandPalette />);
+		renderPalette(<CommandPalette />);
 		const input = screen.getByRole("combobox", { name: "搜索命令" });
+		// A query is needed so the 命令 group (and its runnable row) exists; the
+		// search anchor is row 0, so move down to the command first.
+		fireEvent.change(input, { target: { value: "搜索" } });
+		fireEvent.keyDown(input, { key: "ArrowDown" });
 		fireEvent.keyDown(input, { key: "Enter", isComposing: true });
 		expect(handler).not.toHaveBeenCalled();
 		expect(input).toBeInTheDocument();
@@ -69,7 +92,7 @@ describe("CommandPalette", () => {
 			handler: vi.fn(),
 		});
 
-		render(<CommandPalette />);
+		renderPalette(<CommandPalette />);
 		fireEvent.change(screen.getByTestId("command-palette-input"), {
 			target: { value: "邮件" },
 		});
@@ -88,7 +111,7 @@ describe("CommandPalette", () => {
 			handler,
 		});
 
-		render(<CommandPalette />);
+		renderPalette(<CommandPalette />);
 		fireEvent.change(screen.getByTestId("command-palette-input"), {
 			target: { value: "zzz不存在" },
 		});
@@ -102,5 +125,38 @@ describe("CommandPalette", () => {
 			fireEvent.click(suggestion);
 		});
 		await waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
+	});
+
+	it("shows the search-mail anchor row first for any query", async () => {
+		renderPalette(<CommandPalette />);
+		fireEvent.change(screen.getByTestId("command-palette-input"), {
+			target: { value: "对标" },
+		});
+
+		const anchor = await screen.findByText(/搜索邮件 “对标”/);
+		expect(anchor).toBeInTheDocument();
+		// The anchor is the first selectable row.
+		expect(document.querySelector('[data-cmd-index="0"]')).toHaveTextContent("搜索邮件");
+	});
+
+	it("empty query shows the GoTo navigation group", async () => {
+		registerCommand({
+			id: "goto.inbox",
+			title: "收件箱",
+			section: "直达",
+			handler: vi.fn(),
+		});
+		registerCommand({
+			id: "test.other",
+			title: "其他命令",
+			section: "Test",
+			handler: vi.fn(),
+		});
+
+		renderPalette(<CommandPalette />);
+
+		// 直达 group visible; Test-section commands stay hidden at empty query.
+		expect(screen.getByRole("option", { name: "收件箱" })).toBeInTheDocument();
+		expect(screen.queryByRole("option", { name: "其他命令" })).toBeNull();
 	});
 });
