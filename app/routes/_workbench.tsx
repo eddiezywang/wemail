@@ -71,6 +71,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import EmptyState from "~/components/wemail/EmptyState";
 import { MailItem, type MailItemTag } from "~/components/wemail/MailItem";
+import { RollingNumber } from "~/components/wemail/RollingNumber";
 import SenderAvatar from "~/components/wemail/SenderAvatar";
 import { useSenderNameCache } from "~/hooks/useSenderNameCache";
 import MailContextMenu, { type MailMenuAnchor } from "~/components/wemail/MailContextMenu";
@@ -503,7 +504,9 @@ function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zo
 									<SenderAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
 								))}
 							</span>
-							<span className="font-medium text-ink">{z.count}</span>
+							<span className="font-medium text-ink">
+								<RollingNumber value={z.count} />
+							</span>
 							<span className="mx-0.5">{z.unit}</span>
 						</span>
 					</span>
