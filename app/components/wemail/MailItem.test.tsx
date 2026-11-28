@@ -178,4 +178,22 @@ describe("MailItem sender avatar", () => {
 		render2.unmount();
 		void SenderAvatar;
 	});
+
+	describe("稍后回来 label (Back from later)", () => {
+		it("renders the label when snoozedUntil is in the past", () => {
+			const past = new Date(Date.now() - 60_000).toISOString();
+			render(<MailItem {...baseProps} snoozedUntil={past} />);
+			// inline + detail rows both carry it; CSS shows exactly one at a time
+			expect(screen.getAllByTestId("mail-item-back-from-later").length).toBeGreaterThan(0);
+		});
+
+		it("hides the label while snoozedUntil is in the future or absent", () => {
+			const future = new Date(Date.now() + 60_000).toISOString();
+			const { unmount } = render(<MailItem {...baseProps} snoozedUntil={future} />);
+			expect(screen.queryByTestId("mail-item-back-from-later")).toBeNull();
+			unmount();
+			render(<MailItem {...baseProps} />);
+			expect(screen.queryByTestId("mail-item-back-from-later")).toBeNull();
+		});
+	});
 });

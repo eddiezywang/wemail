@@ -1942,6 +1942,7 @@ export function MessageListView({
 								menuOpen={contextMenu?.email.id === row.email.id}
 								starred={isEmailStarred(row.email)}
 								onToggleStar={toggleStar}
+								snoozedUntil={row.email.snoozedUntil}
 								onClick={handleSelectEmail}
 								highlightTerms={highlightTerms}
 								tags={invoiceStatusTagForList(row.email, allowanceInvoice)}
