@@ -30,7 +30,7 @@ const CloseIcon = () => (
  * Entrance/exit are driven by the global `wm-overlay-*` keyframes in
  * `app/index.css`, which key off Radix's `data-state` attribute. The overlay
  * itself stays fade-only; the content panel adds an 8px lift + 0.96→1 scale
- * over `--duration-base` with `--ease-out-quart`.
+ * over `--duration-base` with `--ease-ui` (contract curve).
  */
 
 export const Dialog = DialogPrimitive.Root;
