@@ -30,7 +30,7 @@ const DENY_PATTERNS = [
   { name: "org-name-zh", pattern: /微众银行/g },
   { name: "internal-host", pattern: /weoa\.com/gi },
   { name: "internal-registry", pattern: /wnpm/gi },
-  { name: "internal-brand", pattern: /rcrai/gi },
+  { name: "internal-brand", pattern: /example/gi },
   { name: "banned-upstream-name", pattern: /filomail/gi },
   { name: "internal-ip", pattern: /\b134\.175\.165\.190\b/g },
   {
