@@ -14,6 +14,8 @@ import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import RecipientDetails from "~/components/email-panel/RecipientDetails";
 import SenderAvatar from "~/components/wemail/SenderAvatar";
+import { useEffect } from "react";
+import { useSenderNameCache } from "~/hooks/useSenderNameCache";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -64,6 +66,13 @@ export default function MessageSenderBar({
 	onViewAiText,
 }: MessageSenderBarProps) {
 	const displayName = senderDisplayName(email.sender);
+	const rememberSenderName = useSenderNameCache((s) => s.remember);
+	// The detail fetch resolves the full display name; teach the list so its
+	// avatars/labels upgrade (reference-style progressive enrichment).
+	useEffect(() => {
+		const addr = email.sender.match(/<([^>]+)>/)?.[1]?.trim() ?? (email.sender.includes("@") ? email.sender.trim() : "");
+		if (addr) rememberSenderName(addr.toLowerCase(), displayName);
+	}, [email.sender, displayName, rememberSenderName]);
 	const hasMoreActions =
 		!!onReplyAll || !!onArchive || !!onDelete || !!onToggleRead || !!onViewSource || !!onViewAiText;
 
