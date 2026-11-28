@@ -52,9 +52,15 @@ interface CacheEntry extends RemoteImageResult {
 
 export interface RemoteImageProxyOptions {
   fetcher?: typeof fetch;
-  resolveHostname?: (hostname: string) => Promise<string[]>;
-  trustedHostSuffixes?: string[];
+  resolveHostname?: (hostname: string) => Promise<string[]>;  trustedHostSuffixes?: string[];
   timeoutMs?: number;
+  /**
+   * Treat an all-fake-IP (198.18/15) resolution as a TUN-mode proxy answer:
+   * skip the address blocklist and fetch by hostname so the user's proxy
+   * stack handles routing. Literal-IP targets stay blocked regardless.
+   * Default false (strict SSRF posture); the desktop app enables it.
+   */
+  allowFakeIpResolutions?: boolean;
   /**
    * Skip TLS certificate verification for proxied image fetches. Intended
    * for enterprise-internal image hosts whose certificates are issued by a
@@ -72,6 +78,7 @@ export class RemoteImageProxy {
   private readonly trustedHostSuffixes: string[];
   private readonly timeoutMs: number;
   private readonly allowInsecureTLS: boolean;
+  private readonly allowFakeIpResolutions: boolean;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly pending = new Map<string, Promise<RemoteImageResult>>();
   private cachedBytes = 0;
@@ -81,6 +88,7 @@ export class RemoteImageProxy {
     this.resolveHostname = options.resolveHostname ?? resolvePublicAddresses;
     this.timeoutMs = options.timeoutMs ?? FETCH_TIMEOUT_MS;
     this.allowInsecureTLS = options.allowInsecureTLS ?? false;
+    this.allowFakeIpResolutions = options.allowFakeIpResolutions ?? false;
     this.trustedHostSuffixes = (
       options.trustedHostSuffixes ?? configuredTrustedHostSuffixes()
     ).map((value) => value.trim().toLowerCase()).filter(Boolean);
@@ -110,7 +118,7 @@ export class RemoteImageProxy {
     try {
       let currentUrl = normalizedUrl;
       for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
-        const addresses = await this.assertSafeTarget(currentUrl, controller.signal);
+        const target = await this.assertSafeTarget(currentUrl, controller.signal);
         let response: Response;
         try {
           const init: RequestInit = {
@@ -124,7 +132,11 @@ export class RemoteImageProxy {
           };
           response = this.fetcher
             ? await this.fetcher(currentUrl, init)
-            : await fetchPinnedImage(currentUrl, addresses[0]!, init, this.allowInsecureTLS);
+            : target.fakeIp
+              // Fake-IP answer: fetch by hostname so the proxy stack routes;
+              // pinning to the 198.18/15 address would bypass the proxy.
+              ? await fetch(currentUrl, init)
+              : await fetchPinnedImage(currentUrl, target.addresses[0]!, init, this.allowInsecureTLS);
         } catch (error) {
           if (controller.signal.aborted) {
             throw new RemoteImageError("REMOTE_IMAGE_TIMEOUT", 504, "远程图片加载超时");
@@ -176,7 +188,7 @@ export class RemoteImageProxy {
     }
   }
 
-  private async assertSafeTarget(rawUrl: string, signal: AbortSignal): Promise<string[]> {
+  private async assertSafeTarget(rawUrl: string, signal: AbortSignal): Promise<{ addresses: string[]; fakeIp: boolean }> {
     const url = new URL(normalizeRemoteImageUrl(rawUrl));
     const hostname = stripIpv6Brackets(url.hostname).toLowerCase();
     const trusted = this.isTrustedEnterpriseHost(hostname);
@@ -187,11 +199,21 @@ export class RemoteImageProxy {
       if (signal.aborted) throw error;
       return [];
     });
-    if (addresses.length === 0 || addresses.some((address) => !isIP(address)) ||
-        (!trusted && addresses.some(isBlockedAddress))) {
+    if (addresses.length === 0 || addresses.some((address) => !isIP(address))) {
       throw new RemoteImageError("REMOTE_IMAGE_ADDRESS_BLOCKED", 403, "远程图片地址不允许访问");
     }
-    return addresses;
+    // TUN-mode proxies answer every hostname with a 198.18/15 fake-IP; when
+    // enabled, treat an all-fake-IP answer as "route by hostname through the
+    // user's proxy". Literal fake-IP targets never reach here (they are
+    // rejected as raw URLs before DNS, and the blocklist still applies to
+    // mixed resolutions).
+    if (!trusted && !isIP(hostname) && this.allowFakeIpResolutions && addresses.every((address) => isFakeIpAddress(address))) {
+      return { addresses, fakeIp: true };
+    }
+    if (!trusted && addresses.some(isBlockedAddress)) {
+      throw new RemoteImageError("REMOTE_IMAGE_ADDRESS_BLOCKED", 403, "远程图片地址不允许访问");
+    }
+    return { addresses, fakeIp: false };
   }
 
   private isTrustedEnterpriseHost(hostname: string): boolean {
@@ -288,6 +310,15 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
   if (isIP(hostname)) return [hostname];
   const addresses = await lookup(hostname, { all: true, verbatim: true });
   return addresses.map((entry) => entry.address);
+}
+
+function isFakeIpAddress(rawAddress: string): boolean {
+  const address = stripIpv6Brackets(rawAddress).toLowerCase();
+  if (isIP(address) === 4) {
+    const [a, b] = address.split(".").map(Number);
+    return a === 198 && (b === 18 || b === 19);
+  }
+  return false;
 }
 
 function isBlockedAddress(rawAddress: string): boolean {

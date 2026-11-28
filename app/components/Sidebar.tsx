@@ -416,29 +416,6 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 						<TooltipTrigger asChild>
 							<button
 								type="button"
-								onClick={() => openSettings()}
-								className={`group flex min-w-0 items-center rounded-md py-1 text-ink-3 transition-colors hover:bg-paper-4 hover:text-ink ${compact ? "h-9 w-9 justify-center px-0" : "flex-1 gap-2 px-1.5"}`}
-								aria-label={`设置 — ${displayName}`}
-								data-testid="sidebar-identity"
-							>
-								<span className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-ink-3">
-									<Reicon icon={Gear} size={16} />
-								</span>
-								<span className={compact ? "sr-only" : "min-w-0 flex-1 text-left"}>
-									<span className="block truncate text-xs font-semibold text-ink">
-										{displayName}
-									</span>
-								</span>
-							</button>
-						</TooltipTrigger>
-						<TooltipPortal>
-							<TooltipContent side={compact ? "right" : "top"}>设置</TooltipContent>
-						</TooltipPortal>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<button
-								type="button"
 								onClick={toggleWorkbenchNavigation}
 								className={`inline-flex shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-paper-4 hover:text-ink ${compact ? "h-9 w-9" : "h-8 w-8"}`}
 								aria-label={compact ? "展开导航栏" : "收起导航栏"}

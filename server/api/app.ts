@@ -128,6 +128,11 @@ export function createLocalApiApp(options: CreateLocalApiAppOptions = {}) {
         allowInsecureTLS: remoteImageModules?.allowInsecureTLS,
         trustedHostSuffixes: remoteImageModules?.trustedHostSuffixes,
         fetcher: remoteImageModules?.fetcher,
+        // Desktop clients commonly run behind TUN-mode proxies whose DNS
+        // answers every hostname with a 198.18/15 fake-IP. Hostname fetches
+        // then route through the user's own proxy; literal-IP mail content
+        // stays blocked by the default address checks.
+        allowFakeIpResolutions: true,
       }),
     ),
   );
