@@ -72,6 +72,7 @@ import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import EmptyState from "~/components/wemail/EmptyState";
 import { MailItem, type MailItemTag } from "~/components/wemail/MailItem";
 import SenderAvatar from "~/components/wemail/SenderAvatar";
+import { useSenderNameCache } from "~/hooks/useSenderNameCache";
 import MailContextMenu, { type MailMenuAnchor } from "~/components/wemail/MailContextMenu";
 import MailFilterPopover, { MailFilterChips } from "~/components/wemail/MailFilterPopover";
 import { useUIStore } from "~/hooks/useUIStore";
@@ -386,6 +387,12 @@ function FolderEmptyState({
 	);
 }
 
+function senderDisplayNameCached(email: Email, names: Record<string, string>): string {
+	const angled = email.sender.match(/<([^>]+)>/)?.[1]?.trim().toLowerCase();
+	if (angled && names[angled]) return names[angled];
+	return senderLabel(email);
+}
+
 function senderLabel(email: Email): string {
 	if (email.sender) {
 		const match = email.sender.match(/^(.+?)\s*</);
@@ -666,6 +673,7 @@ export function MessageListView({
 	const selectedEmailId = useUIStore((state) => state.selectedEmailId);
 	const selectEmail = useUIStore((state) => state.selectEmail);
 	const closePanel = useUIStore((state) => state.closePanel);
+	const senderNames = useSenderNameCache((s) => s.names);
 	const startCompose = useUIStore((state) => state.startCompose);
 	const toggleAgentPanel = useUIStore((state) => state.toggleAgentPanel);
 	const isAgentPanelOpen = useUIStore((state) => state.isAgentPanelOpen);
@@ -1912,7 +1920,7 @@ export function MessageListView({
 								style={{ top: row.top, height: row.height, animationDelay: rowIndex < firstPaintRows ? `${rowIndex * 40}ms` : undefined }}
 								actionError={starErrors.get(row.email.id)}
 								id={row.email.id}
-								sender={senderLabel(row.email)}
+								sender={senderDisplayNameCached(row.email, senderNames)}
 								subject={row.email.subject}
 								snippet={getSnippetText(row.email.snippet)}
 								date={formatListDate(row.email.date)}

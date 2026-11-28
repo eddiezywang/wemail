@@ -11,6 +11,7 @@ import { useEditionFeatures } from "~/hooks/useEditionFeatures";
 import { NavLink as RouterNavLink, useLocation } from "react-router";
 import { VirtualFolders } from "shared/folders";
 import type { ListCategory } from "~/queries/listCategories";
+import type { Folder, Email } from "~/types";
 import type { UserTag } from "~/queries/userTags";
 import { mailCategoryLabel } from "~/lib/mail-categories";
 
@@ -93,6 +94,7 @@ export function MailboxNavigationGroup({
 	expanded,
 	onExpandedChange,
 	categories,
+	customFolders = [],
 	smartTags,
 	onNavigate,
 	onCreateSmartTag,
@@ -101,6 +103,7 @@ export function MailboxNavigationGroup({
 	expanded: boolean;
 	onExpandedChange: (expanded: boolean) => void;
 	categories: ListCategory[];
+	customFolders?: Folder[];
 	smartTags: UserTag[];
 	onNavigate: () => void;
 	onCreateSmartTag: () => void;
@@ -142,7 +145,15 @@ export function MailboxNavigationGroup({
 				) : null}
 				<RouterNavLink
 					to={`/folder/${VirtualFolders.ALL_MAIL}`}
-					onClick={onNavigate}
+					onClick={(event) => {
+						// 树形语义：收起状态下点击标签 = 展开（不导航）；展开后点击 = 进入所有邮件。
+						if (!expanded) {
+							event.preventDefault();
+							onExpandedChange(true);
+							return;
+						}
+						onNavigate();
+					}}
 					data-folder={VirtualFolders.ALL_MAIL}
 					className="relative flex h-full min-w-0 flex-1 items-center gap-2.5 pl-3.5 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 				>
@@ -205,6 +216,20 @@ export function MailboxNavigationGroup({
 						</div>
 					))}
 
+					{customFolders.map((folder) => (
+						<SecondaryLink
+							key={`folder-${folder.id}`}
+							to={`/folder/${encodeURIComponent(folder.id)}`}
+							icon={<Reicon icon={FileText} size={14} />}
+							label={folder.name}
+							count={folder.unreadCount}
+							dataFolder={`folder:${folder.id}`}
+							onNavigate={onNavigate}
+							active={location.pathname === `/folder/${encodeURIComponent(folder.id)}`}
+							tone="default"
+						/>
+					))}
+					
 					<button
 						type="button"
 						onClick={onCreateSmartTag}

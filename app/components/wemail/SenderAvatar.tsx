@@ -12,6 +12,8 @@
  * Gradients avoid violet hues per the design contract.
  */
 
+import { useSenderNameCache } from "~/hooks/useSenderNameCache";
+
 const PALETTE: ReadonlyArray<readonly [string, string]> = [
 	["#7dd3c8", "#3fb8a3"], // mint
 	["#8fc9f0", "#4d9de0"], // sky
@@ -44,12 +46,13 @@ export function senderGradientKey(sender: string): number {
 	return Math.abs(hash) % PALETTE.length;
 }
 
-export function senderInitial(sender: string): string {
-	// Prefer the display name's initial ("Apple <no_reply@…>" → A); bare
-	// addresses fall back to the local part ("17371292896" → 1).
-	const named = sender.match(/^\s*"?([^"<]+?)"?\s*</);
+export function senderInitial(sender: string, cachedName?: string): string {
+	// Display name wins: cached enrichment first (the detail view teaches the
+	// list), then the string's own name; bare addresses fall back to the
+	// local part ("17371292896" → 1).
+	const named = cachedName ?? sender.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim();
 	if (named) {
-		const ch = Array.from(named[1].trim()).find((c) => /\p{L}|\p{N}/u.test(c));
+		const ch = Array.from(named).find((c) => /\p{L}|\p{N}/u.test(c));
 		if (ch) return ch.toLocaleUpperCase();
 	}
 	const address = senderAddress(sender);
@@ -65,8 +68,10 @@ interface SenderAvatarProps {
 }
 
 export function SenderAvatar({ sender, size = 28, className }: SenderAvatarProps) {
+	const address = senderAddress(sender);
+	const cachedName = useSenderNameCache((s) => s.names[address]);
 	const [from, to] = PALETTE[senderGradientKey(sender)];
-	const initial = senderInitial(sender);
+	const initial = senderInitial(sender, cachedName);
 	return (
 		<span
 			aria-hidden

@@ -93,6 +93,15 @@ function renderCompact(initialPath: string) {
 	);
 }
 
+
+/** Fog: the smart-view tree starts collapsed; tests expand explicitly. */
+function expandAllMail() {
+	const toggle = screen.queryByTestId("all-mail-toggle");
+	if (toggle && screen.queryByTestId("all-mail-children") === null) {
+		fireEvent.click(toggle);
+	}
+}
+
 describe("Sidebar", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -207,7 +216,9 @@ describe("Sidebar", () => {
 		expect(inboxLink!.textContent).toContain("14");
 		expect(inboxLink!.textContent).not.toContain("20");
 
-		const customFolderLink = container.querySelector('a[data-folder="chatgpt"]');
+		// Smart views start collapsed — expand to inspect custom folders.
+		fireEvent.click(screen.getByTestId("all-mail-toggle"));
+		const customFolderLink = container.querySelector('a[data-folder="folder:chatgpt"]');
 		expect(customFolderLink).not.toBeNull();
 		expect(customFolderLink!.textContent).toContain("chatgpt");
 		expect(customFolderLink!.textContent).toContain("2");
@@ -220,6 +231,7 @@ describe("Sidebar", () => {
 			data: [
 				{ id: "inbox", name: "Inbox", unreadCount: 14, totalCount: 20 },
 				{ id: "chatgpt", name: "chatgpt", unreadCount: 2, totalCount: 7 },
+				{ id: "广告邮件", name: "广告邮件", unreadCount: 0, totalCount: 16 },
 			],
 		} as unknown as ReturnType<typeof useFolders>);
 		vi.mocked(useListCategories).mockReturnValue({
@@ -246,13 +258,17 @@ describe("Sidebar", () => {
 
 		const { container } = renderAt("/");
 
+		// Smart views default collapsed — expand to inspect the children.
+		fireEvent.click(screen.getByTestId("all-mail-toggle"));
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
 		expect(screen.getByText("发票")).toBeInTheDocument();
 		expect(screen.getByText("项目阿尔法")).toBeInTheDocument();
-		// Custom folders render in the「邮箱」group, not under All Mail.
+		// Custom folders are nested under All Mail, not in the mailbox group.
 		const children = screen.getByTestId("all-mail-children");
-		expect(children.textContent).not.toContain("chatgpt");
-		expect(container.querySelector('a[data-folder="chatgpt"]')).not.toBeNull();
+		expect(children.textContent).toContain("chatgpt");
+		expect(children.textContent).toContain("广告邮件");
+		expect(container.querySelectorAll('a[data-folder="folder:chatgpt"]')).toHaveLength(1);
+		expect(container.querySelectorAll('a[data-folder="folder:广告邮件"]')).toHaveLength(1);
 		// The old sub-group headings are gone.
 		expect(screen.queryByTestId("system-classification-heading")).toBeNull();
 		expect(screen.queryByTestId("user-smart-tags-heading")).toBeNull();
@@ -278,13 +294,13 @@ describe("Sidebar", () => {
 
 		const { container } = renderAt("/");
 
-		// The local system Sent entry stays.
+		// The local system Sent entry stays; both provider duplicates are hidden.
 		expect(container.querySelector('a[data-folder="sent"]')).not.toBeNull();
-		// Both provider duplicates are hidden.
 		expect(container.querySelectorAll('a[data-folder="已发送"]')).toHaveLength(0);
 		expect(container.querySelectorAll('a[data-folder="Sent Messages"]')).toHaveLength(0);
-		// Genuinely custom folders survive.
-		expect(container.querySelector('a[data-folder="广告邮件"]')).not.toBeNull();
+		// Custom folders moved under All Mail (collapsed by default).
+		fireEvent.click(screen.getByTestId("all-mail-toggle"));
+		expect(container.querySelector('a[data-folder="folder:广告邮件"]')).not.toBeNull();
 	});
 
 	it("renders a compact icon rail without nested mailbox navigation", () => {
@@ -328,6 +344,7 @@ describe("Sidebar", () => {
 		} as unknown as ReturnType<typeof useUserTags>);
 
 		renderAt("/");
+		expandAllMail();
 
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
 		// Categories and tags live directly under All Mail, without sub-groups.
@@ -338,11 +355,11 @@ describe("Sidebar", () => {
 		const toggle = screen.getByTestId("all-mail-toggle");
 		fireEvent.click(toggle);
 		expect(screen.queryByTestId("all-mail-children")).toBeNull();
-		// The provider folder stays visible in the mailbox group while All Mail
-		// children are collapsed.
-		expect(screen.getByText("chatgpt")).toBeInTheDocument();
+		// 自定义文件夹已移入 All Mail children，收起时随组隐藏。
+		expect(screen.queryByText("chatgpt")).toBeNull();
 		fireEvent.click(toggle);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
+		expect(screen.getByText("chatgpt")).toBeInTheDocument();
 	});
 
 	it("toggles children without navigating the All Mail link", () => {
@@ -354,10 +371,15 @@ describe("Sidebar", () => {
 		expect(link).toHaveAttribute("href", "/folder/all-mail");
 		expect(row?.firstElementChild).toBe(link);
 		expect(row?.lastElementChild).toBe(toggle);
+		// Collapsed by default: clicking the LABEL expands (no navigation).
+		fireEvent.click(link);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
+		// While expanded, clicking the label still does not navigate away.
+		fireEvent.click(link);
+		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
+		// Toggle collapses and re-expands.
 		fireEvent.click(toggle);
 		expect(screen.queryByTestId("all-mail-children")).toBeNull();
-		expect(link).toHaveAttribute("href", "/folder/all-mail");
 		fireEvent.click(toggle);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
 	});
@@ -372,6 +394,7 @@ describe("Sidebar", () => {
 		} as unknown as ReturnType<typeof useListCategories>);
 
 		const { container } = renderAt("/folder/all-mail?category=important");
+		expandAllMail();
 		const important = container.querySelector('a[data-folder="category:important"]');
 		const invoice = container.querySelector('a[data-folder="category:invoice"]');
 		const allMail = container.querySelector('a[data-folder="all-mail"]');
@@ -396,6 +419,7 @@ describe("Sidebar", () => {
 		} as unknown as ReturnType<typeof useListCategories>);
 
 		const { container } = renderAt("/folder/all-mail?category=invoice");
+		expandAllMail();
 		const invoice = container.querySelector('a[data-folder="category:invoice"]');
 		const important = container.querySelector('a[data-folder="category:important"]');
 		expect(important).not.toBeNull();
@@ -418,6 +442,7 @@ describe("Sidebar", () => {
 		} as unknown as ReturnType<typeof useUserTags>);
 
 		renderAt("/smart-tags/tag-1");
+		expandAllMail();
 
 		const link = screen.getByText("发票").closest("a");
 		expect(link).not.toBeNull();
@@ -445,6 +470,7 @@ describe("Sidebar", () => {
 		} as unknown as ReturnType<typeof useUserTags>);
 
 		renderAt("/?tag=invoice%3Anot_uploaded");
+		expandAllMail();
 
 		expect(screen.queryByText("已上传")).toBeNull();
 		expect(screen.queryByText("未上传")).toBeNull();
@@ -461,8 +487,9 @@ describe("Sidebar", () => {
 		} as unknown as ReturnType<typeof useFolders>);
 
 		const { container } = renderAt("/folder/%E5%91%8A%E8%AD%A6");
-		const alertFolder = container.querySelector('a[data-folder="告警"]');
-		const slowQueryFolder = container.querySelector('a[data-folder="慢查询"]');
+		expandAllMail();
+		const alertFolder = container.querySelector('a[data-folder="folder:告警"]');
+		const slowQueryFolder = container.querySelector('a[data-folder="folder:慢查询"]');
 
 		expect(alertFolder!.className).not.toMatch(/bg-sidebar-active/);
 		expect(slowQueryFolder!.className).not.toMatch(/bg-sidebar-active/);
