@@ -45,6 +45,13 @@ export function senderGradientKey(sender: string): number {
 }
 
 export function senderInitial(sender: string): string {
+	// Prefer the display name's initial ("Apple <no_reply@…>" → A); bare
+	// addresses fall back to the local part ("17371292896" → 1).
+	const named = sender.match(/^\s*"?([^"<]+?)"?\s*</);
+	if (named) {
+		const ch = Array.from(named[1].trim()).find((c) => /\p{L}|\p{N}/u.test(c));
+		if (ch) return ch.toLocaleUpperCase();
+	}
 	const address = senderAddress(sender);
 	const local = address.split("@")[0] ?? "";
 	const ch = Array.from(local).find((c) => /\p{L}|\p{N}/u.test(c));
