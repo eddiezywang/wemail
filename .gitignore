@@ -132,7 +132,7 @@ workspace/cache/
 /repro-doctor.ts
 /DESIGN.md
 /PRODUCT.md
-/openspec/
+# /openspec/  (un-ignored 2026-11-28: fog-mail-interaction-upgrades change is tracked)
 /docs/plans/
 /docs/superpowers/
 /docs/ui-explore/
