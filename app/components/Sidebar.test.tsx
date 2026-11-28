@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Sidebar from "./Sidebar";
 
@@ -77,10 +77,16 @@ import { useUserTags } from "~/queries/userTags";
 import { useListCategories } from "~/queries/listCategories";
 import { useApplicationMessages } from "~/queries/applicationMessages";
 
+function RouteLocationProbe() {
+	const { pathname } = useLocation();
+	return <div data-testid="loc-probe">{pathname}</div>;
+}
+
 function renderAt(initialPath: string) {
 	return render(
 		<MemoryRouter initialEntries={[initialPath]}>
 			<Sidebar />
+			<div data-testid="loc-probe-holder"><RouteLocationProbe /></div>
 		</MemoryRouter>,
 	);
 }
@@ -371,17 +377,17 @@ describe("Sidebar", () => {
 		expect(link).toHaveAttribute("href", "/folder/all-mail");
 		expect(row?.firstElementChild).toBe(link);
 		expect(row?.lastElementChild).toBe(toggle);
-		// Collapsed by default: clicking the LABEL expands (no navigation).
+		// 未选中：点击标签导航到所有邮件（loc-probe 变化），子树保持收起。
+		fireEvent.click(link);
+		expect(screen.getByTestId("loc-probe").textContent).toBe("/folder/all-mail");
+		expect(screen.queryByTestId("all-mail-children")).toBeNull();
+		// 已选中：再次点击 = 展开。
 		fireEvent.click(link);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
-		// Clicking the label again collapses it — the label is a pure toggle.
+		// 已选中：再点 = 收起。
 		fireEvent.click(link);
 		expect(screen.queryByTestId("all-mail-children")).toBeNull();
-		fireEvent.click(link);
-		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
-		// Toggle collapses and re-expands too.
-		fireEvent.click(toggle);
-		expect(screen.queryByTestId("all-mail-children")).toBeNull();
+		// chevron 独立控制展开。
 		fireEvent.click(toggle);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
 	});
