@@ -585,7 +585,7 @@ function bucketEmailsByZone(emails: Email[]): DateBucket[] {
 	return HOME_ZONES.map((z) => buckets.get(z.key)!).filter((b) => b.emails.length > 0);
 }
 
-function layoutVirtualMailRows(
+export function layoutVirtualMailRows(
 	emails: Email[],
 	collapsedBuckets: ReadonlySet<string>,
 	detailOpen: boolean,
@@ -617,6 +617,34 @@ function layoutVirtualMailRows(
 		});
 		top += DATE_HEADER_HEIGHT;
 		if (collapsedBuckets.has(bucket.key)) continue;
+		// 对标 Reading 按月归档（分析文档 5.B-14）：待读区跨月时插入月份子头，
+		// 单月不加噪；折叠键带月份后缀，与现有 collapse 机制共用。
+		if (opts?.grouping === "zone" && bucket.key === "zone:reading") {
+			const months = bucketEmailsByDate(bucket.emails);
+			if (months.length > 1) {
+				for (const month of months) {
+					const monthKey = `${bucket.key}:${month.key}`;
+					rows.push({
+						kind: "header",
+						key: `header:${monthKey}`,
+						bucketKey: monthKey,
+						label: month.label,
+						count: month.emails.length,
+						top,
+						height: DATE_HEADER_HEIGHT,
+						collapsed: collapsedBuckets.has(monthKey),
+					});
+					top += DATE_HEADER_HEIGHT;
+					if (collapsedBuckets.has(monthKey)) continue;
+					for (const email of month.emails) {
+						const height = mailRowHeight(detailOpen);
+						rows.push({ kind: "mail", key: email.id, email, top, height });
+						top += height;
+					}
+				}
+				continue;
+			}
+		}
 		for (const email of bucket.emails) {
 			const height = mailRowHeight(detailOpen);
 			rows.push({
