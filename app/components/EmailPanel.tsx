@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import EmailPanelDialogs from "~/components/email-panel/EmailPanelDialogs";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useDelayedFlag } from "~/hooks/useDelayedFlag";
+import { useSnoozeMessage } from "~/queries/snooze";
+import EmailActionBar from "~/components/email-panel/EmailActionBar";
 import EmailPanelHeader from "~/components/email-panel/EmailPanelHeader";
 import EmailPanelToolbar from "~/components/email-panel/EmailPanelToolbar";
 import MessageSenderBar from "~/components/email-panel/MessageSenderBar";
@@ -492,6 +494,33 @@ function EmailPanel({
 	if (!email) return <EmailPanelSkeleton recovering={apiEndpointState === "recovering"} />;
 
 	const toggleStar = () => { if (mailboxId) updateEmail.mutate({ mailboxId, id: email.id, data: { starred: !email.starred } }); };
+	const snoozeEmail = useSnoozeMessage();
+	const handleLater = (at: Date) => {
+		if (!mailboxId) return;
+		snoozeEmail.mutate(
+			{ emailId: email.id, until: at.toISOString() },
+			{
+				onSuccess: () => {
+					toast.success(`已稍后：${at.toLocaleString()}`);
+					closePanel();
+				},
+				onError: (err) => toast.error(getUserFacingError(err, "稍后失败，请稍后重试。")),
+			},
+		);
+	};
+	// reference-style Done: mark read, archive when the provider has an archive
+	// folder, then close — same semantics as the global `e` shortcut plus read.
+	const handleDone = () => {
+		if (!mailboxId) return;
+		if (!email.read) {
+			updateEmail.mutate({ mailboxId, id: email.id, data: { read: true } });
+		}
+		if (canArchive) {
+			handleArchive();
+		} else {
+			closePanel();
+		}
+	};
 	// Archive needs a physical archive folder on the provider; hide the action
 	// for mailboxes that have none (mirrors the isDraft hiding below).
 	const canArchive = folders.some((folder) => folderRole(folder.id) === "archive");
@@ -898,6 +927,18 @@ function EmailPanel({
 					conditions: { sender: extractEmailAddress(email.sender) },
 				}}
 			/>
+
+			{!isDraftFolder ? (
+				<EmailActionBar
+					onDone={handleDone}
+					onLater={handleLater}
+					onStar={toggleStar}
+					starred={email.starred}
+					onReply={() =>
+						startCompose({ mode: "reply", originalEmail: lastReceivedMessage })
+					}
+				/>
+			) : null}
 		</div>
 	);
 }
