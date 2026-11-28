@@ -52,9 +52,9 @@ const FOLDER_ICON_MAP: Record<string, React.ReactNode> = {
 	[Folders.SPAM]: <Reicon icon={AlertTriangle} size={16} />,
 };
 
+// 草稿合并：本地草稿即唯一草稿入口（服务器 Drafts 文件夹不再单列）。
 const MAILBOX_FOLDERS = [
 	{ id: Folders.SENT, label: FOLDER_DISPLAY_NAMES[Folders.SENT] },
-	{ id: Folders.DRAFT, label: FOLDER_DISPLAY_NAMES[Folders.DRAFT] },
 ];
 
 /** Small section label for the Phase-1 sidebar groups (处理/智能视图/邮箱). */
@@ -228,7 +228,7 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 						/>
 					)}
 
-				<NavGroupLabel label="智能视图" compact={compact} />
+				<NavGroupLabel label="视图" compact={compact} />
 					{compact ? (
 						<NavLink
 							to={`/folder/${VirtualFolders.ALL_MAIL}`}
@@ -243,6 +243,7 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 							expanded={expanded}
 							onExpandedChange={setExpanded}
 							categories={categories}
+							customFolders={customFolders}
 							smartTags={smartTags}
 							onNavigate={handleNavClick}
 							onCreateSmartTag={openCreateTagDialog}
@@ -271,7 +272,7 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 					<NavLink
 						to="/local-drafts"
 						icon={<Reicon icon={File} size={16} />}
-						label="本地草稿"
+						label="草稿"
 						onClick={handleNavClick}
 						compact={compact}
 					/>
@@ -283,19 +284,6 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 							label={folder.label}
 							count={getFolderUnreadCount(folder.id)}
 							title={getFolderTitle(folder.id, folder.label)}
-							onClick={handleNavClick}
-							data-folder={folder.id}
-							compact={compact}
-						/>
-					))}
-					{customFolders.map((folder) => (
-						<NavLink
-							key={folder.id}
-							to={`/folder/${encodeURIComponent(folder.id)}`}
-							icon={<Reicon icon={Folder} size={16} />}
-							label={folder.name}
-							count={getFolderUnreadCount(folder.id)}
-							title={getFolderTitle(folder.name, folder.name)}
 							onClick={handleNavClick}
 							data-folder={folder.id}
 							compact={compact}

@@ -22,9 +22,9 @@ describe("AppTitlebar", () => {
 		render(<AppTitlebar />);
 
 		const titlebar = await screen.findByTestId("app-titlebar");
-		expect(titlebar).not.toHaveTextContent("WeMail");
+		// Wordmark text (OpenSI Serif) stays; the brand tile stays gone.
+		expect(titlebar).toHaveTextContent("WeMail");
 		expect(titlebar.querySelector("img")).toBeNull();
-		// The BrandMark tile (aria-label="WeMail") is gone.
 		expect(titlebar.querySelector("svg[aria-label='WeMail']")).toBeNull();
 	});
 

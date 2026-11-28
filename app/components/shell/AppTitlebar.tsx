@@ -81,7 +81,14 @@ export function AppTitlebar() {
 			className="flex h-9 shrink-0 items-center justify-between bg-sidebar select-none"
 			style={DRAG_STYLE}
 		>
-			<div className={`h-full ${isMac ? "pl-20" : "pl-3"}`} />
+			<div className={`flex h-full items-center gap-1.5 ${isMac ? "pl-20" : "pl-3"}`}>
+				<span
+					className="text-ui font-semibold tracking-[0.01em] text-ink"
+					style={{ fontFamily: "var(--font-serif-display)" }}
+				>
+					{zhCN.appName}
+				</span>
+			</div>
 
 			<div className="flex-1 h-full" />
 
