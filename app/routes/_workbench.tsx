@@ -540,12 +540,20 @@ function classifyInboxZone(email: Email): HomeZone {
 	return "letters";
 }
 
+function zoneIncludes(email: Email): boolean {
+	// 对标 semantics: handled notifications leave Home. Read notifications no
+	// longer count — they stay reachable via All Mail.
+	if (classifyInboxZone(email) === "notifications" && email.read !== false) return false;
+	return true;
+}
+
 function summarizeZones(emails: Email[]): ZoneSummary[] {
 	const acc = new Map<HomeZone, ZoneSummary>();
 	for (const zone of HOME_ZONES) {
 		acc.set(zone.key, { ...zone, count: 0, senders: [] });
 	}
 	for (const email of emails) {
+		if (!zoneIncludes(email)) continue;
 		const zone = acc.get(classifyInboxZone(email));
 		if (!zone) continue;
 		zone.count += 1;
@@ -560,6 +568,7 @@ function bucketEmailsByZone(emails: Email[]): DateBucket[] {
 		buckets.set(zone.key, { key: `zone:${zone.key}`, label: zone.label, emails: [] });
 	}
 	for (const email of emails) {
+		if (!zoneIncludes(email)) continue;
 		buckets.get(classifyInboxZone(email))!.emails.push(email);
 	}
 	return HOME_ZONES.map((z) => buckets.get(z.key)!).filter((b) => b.emails.length > 0);
