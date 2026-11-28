@@ -74,7 +74,7 @@ export function NavLink({
 						className={({ isActive }) =>
 							`group relative flex h-10 items-center justify-center rounded-md transition-colors ${
 								isActive
-									? "text-coral"
+									? "text-[color:var(--accent)]"
 									: "text-ink-3 hover:bg-paper-2 hover:text-ink"
 							}`
 						}
@@ -117,7 +117,7 @@ export function NavLink({
 				// sibling <span> using `currentColor`, so it flips with the label.
 				`relative flex items-center gap-3 py-2.5 px-3 rounded-md text-ui transition-colors ${
 					isActive
-						? "text-coral"
+						? "text-[color:var(--accent)]"
 						: "text-ink-3 hover:bg-paper-3/70 hover:text-ink-2"
 				}`
 			}
