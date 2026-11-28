@@ -390,6 +390,10 @@ function FolderEmptyState({
 function senderDisplayNameCached(email: Email, names: Record<string, string>): string {
 	const angled = email.sender.match(/<([^>]+)>/)?.[1]?.trim().toLowerCase();
 	if (angled && names[angled]) return names[angled];
+	if (email.sender.includes("@")) {
+		const bare = email.sender.trim().toLowerCase();
+		if (names[bare]) return names[bare];
+	}
 	return senderLabel(email);
 }
 
@@ -1921,6 +1925,7 @@ export function MessageListView({
 								actionError={starErrors.get(row.email.id)}
 								id={row.email.id}
 								sender={senderDisplayNameCached(row.email, senderNames)}
+								senderKey={row.email.sender}
 								subject={row.email.subject}
 								snippet={getSnippetText(row.email.snippet)}
 								date={formatListDate(row.email.date)}

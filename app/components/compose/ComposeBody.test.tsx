@@ -172,6 +172,8 @@ describe("ComposeBody AI writing guidance", () => {
 		composeState.body = "";
 		render(<ComposeBody renderHeader={(state) => <div data-testid="header-send-at">{state.suggestedSendAt?.toISOString()}</div>} />);
 
+		// AI 栏默认收起（Fog 简洁），先展开。
+		await userEvent.click(screen.getByRole("button", { name: "AI 写作" }));
 		await userEvent.click(screen.getByRole("button", { name: "应用 AI 草稿" }));
 
 		expect(screen.getByTestId("compose-suggested-send-time")).toHaveTextContent("计划发送");

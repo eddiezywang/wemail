@@ -374,10 +374,12 @@ describe("Sidebar", () => {
 		// Collapsed by default: clicking the LABEL expands (no navigation).
 		fireEvent.click(link);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
-		// While expanded, clicking the label still does not navigate away.
+		// Clicking the label again collapses it — the label is a pure toggle.
+		fireEvent.click(link);
+		expect(screen.queryByTestId("all-mail-children")).toBeNull();
 		fireEvent.click(link);
 		expect(screen.getByTestId("all-mail-children")).toBeInTheDocument();
-		// Toggle collapses and re-expands.
+		// Toggle collapses and re-expands too.
 		fireEvent.click(toggle);
 		expect(screen.queryByTestId("all-mail-children")).toBeNull();
 		fireEvent.click(toggle);
