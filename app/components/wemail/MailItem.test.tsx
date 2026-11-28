@@ -158,3 +158,24 @@ describe("MailItem", () => {
 		expect(screen.queryByTestId("mail-item-error")).not.toBeInTheDocument();
 	});
 });
+
+describe("MailItem sender avatar", () => {
+	it("renders a deterministic fallback avatar in the row", async () => {
+		const { MailItem } = await import("./MailItem");
+		const { default: SenderAvatar, senderGradientKey } = await import("./SenderAvatar");
+		const { render, screen } = await import("@testing-library/react");
+		const render1 = render(<MailItem id="a" sender="张三 <zhang@example.com>" subject="Hi" date="10月20日" />);
+		const av1 = screen.getAllByTestId("sender-avatar")[0];
+		expect(av1).toBeTruthy();
+		expect(av1.textContent).toBe("张");
+		expect(av1.getAttribute("data-sender-hash")).toBe(String(senderGradientKey("张三 <zhang@example.com>")));
+		render1.unmount();
+		// same sender, different props → same hash
+		const render2 = render(<MailItem id="b" sender="张三 <zhang@example.com>" subject="Yo" date="10月21日" />);
+		expect(screen.getAllByTestId("sender-avatar")[0].getAttribute("data-sender-hash")).toBe(
+			String(senderGradientKey("张三 <zhang@example.com>")),
+		);
+		render2.unmount();
+		void SenderAvatar;
+	});
+});
