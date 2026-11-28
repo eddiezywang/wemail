@@ -20,7 +20,7 @@ interface SendStatusState {
 }
 
 /**
- * Send-progress capsule state (Fog-style top-center pill). The compose hook
+ * Send-progress capsule state (reference-style top-center pill). The compose hook
  * owns the actual timer and delivery logic; this store only carries what the
  * capsule renders and wires the 撤销 action back to the hook.
  */

@@ -9,7 +9,7 @@ import { PaperPlaneTiltIcon } from "@phosphor-icons/react/PaperPlaneTilt";
 import { useSendStatusStore } from "~/hooks/useSendStatusStore";
 
 /**
- * Fog-style top-center send-status pill: spinner + 正在发送 + 撤销 during the
+ * reference-style top-center send-status pill: spinner + 正在发送 + 撤销 during the
  * undo window, then paper-plane 正在发送, then a brief 已加入发件队列. Enters
  * once on mount (150/120ms, UI ease); only transform/opacity animate.
  */
