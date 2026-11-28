@@ -491,10 +491,10 @@ function EmailPanel({
 		);
 		renderReasonRef.current.fields = renderReasonCurrent;
 	}
+	const snoozeEmail = useSnoozeMessage();
 	if (!email) return <EmailPanelSkeleton recovering={apiEndpointState === "recovering"} />;
 
 	const toggleStar = () => { if (mailboxId) updateEmail.mutate({ mailboxId, id: email.id, data: { starred: !email.starred } }); };
-	const snoozeEmail = useSnoozeMessage();
 	const handleLater = (at: Date) => {
 		if (!mailboxId) return;
 		snoozeEmail.mutate(
