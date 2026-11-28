@@ -9,7 +9,6 @@ import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { PowerIcon } from "@phosphor-icons/react/Power";
 import { useEffect, useState } from "react";
 import { zhCN } from "~/copy/zh-CN";
-import { BrandMark } from "~/components/shell/BrandMark";
 import { cn } from "~/lib/cn";
 import {
 	Popover,
@@ -82,14 +81,7 @@ export function AppTitlebar() {
 			className="flex h-9 shrink-0 items-center justify-between bg-sidebar select-none"
 			style={DRAG_STYLE}
 		>
-			<div
-				className={`flex h-full items-center gap-1.5 ${isMac ? "pl-20" : "pl-3"}`}
-			>
-				<BrandMark size={16} className="shrink-0" />
-				<span className="text-ui font-semibold tracking-[0.01em] text-ink" style={{ fontFamily: "var(--font-serif-display)" }}>
-					{zhCN.appName}
-				</span>
-			</div>
+			<div className={`h-full ${isMac ? "pl-20" : "pl-3"}`} />
 
 			<div className="flex-1 h-full" />
 
