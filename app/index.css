@@ -860,14 +860,14 @@ textarea,
    primitives. We use plain CSS class selectors here so the animation
    names stay tokenised — the primitives just toggle the class. */
 .wm-overlay-enter[data-state="open"] {
-  animation: overlay-enter var(--duration-base, 180ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
+  animation: overlay-enter var(--duration-base, 200ms) var(--ease-ui, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .wm-overlay-enter[data-state="closed"] {
   animation: overlay-exit var(--duration-fast, 120ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .wm-overlay-fade[data-state="open"] {
-  animation: overlay-fade-in var(--duration-base, 180ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
+  animation: overlay-fade-in var(--duration-base, 200ms) var(--ease-ui, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .wm-overlay-fade[data-state="closed"] {
   animation: overlay-fade-out var(--duration-fast, 120ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));

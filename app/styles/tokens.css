@@ -110,8 +110,9 @@
      Keep durations short — the perceived snappiness of the app
      depends on these staying under ~300ms. */
   --duration-fast: 120ms;
-  --duration-base: 180ms;
+  --duration-base: 200ms;
   --duration-slow: 280ms;
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ── shadcn defaults → WeMail aliases ───── */
@@ -243,7 +244,8 @@
   /* Motion tokens (mirrored from :root above for Tailwind v4 utility
      generation; expose as `duration-*`/`ease-*` arbitrary values). */
   --duration-fast: 120ms;
-  --duration-base: 180ms;
+  --duration-base: 200ms;
   --duration-slow: 280ms;
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out-quart: cubic-bezier(0.16, 1, 0.3, 1);
 }
