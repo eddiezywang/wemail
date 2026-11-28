@@ -9,10 +9,10 @@
 
 ## 2. 列表双行极简（mail-list-density）
 
-- [ ] 2.1 MailItem 密度档：默认隐藏 snippet 预览（prop 保留），行结构=头像 + 发件人+主题 + 时间
-- [ ] 2.2 行高常量单点化并同步虚拟列表；`mailItemPropsEqual` 更新
-- [ ] 2.3 搜索态保留高亮 snippet 行（密度档仅在普通浏览态收起）
-- [ ] 2.4 回归：MailList 测试更新 + 虚拟列表无空洞
+- [x] 2.1 MailItem 密度档：默认隐藏 snippet 预览（prop 保留），行结构=头像 + 发件人+主题 + 时间
+- [x] 2.2 行高常量单点化并同步虚拟列表；`mailItemPropsEqual` 更新
+- [x] 2.3 搜索态保留高亮 snippet 行（密度档仅在普通浏览态收起）
+- [x] 2.4 回归：MailList 测试更新 + 虚拟列表无空洞
 
 ## 3. 首页三区 + 折叠 + 头像徽章计数（home-groups）
 

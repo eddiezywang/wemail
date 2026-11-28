@@ -12,6 +12,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
 import { Checkbox } from "~/components/ui/checkbox";
 import type { MailMenuAnchor } from "./MailContextMenu";
 import { TagPin, type TagPinVariant } from "./TagPin";
@@ -247,6 +248,7 @@ function MailItemBase({
 				</div>
 			) : null}
 			<div className="flex min-w-0 flex-1 items-center px-2 py-2.5 text-left">
+				<SenderAvatar sender={sender} size={28} className="mr-2" />
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<div className="flex min-w-0 items-center gap-2">
 						<span
