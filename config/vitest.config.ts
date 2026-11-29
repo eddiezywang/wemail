@@ -31,6 +31,7 @@ const nodeTestFiles = [
   "electron/main/canonical-ai-worker-pool.test.ts",
   "electron/main/canonical-ai-worker.test.ts",
   "electron/main/data-directory.test.ts",
+  "electron/main/local-api.test.ts",
   "electron/main/mail-database-port-broker.test.ts",
 ];
 

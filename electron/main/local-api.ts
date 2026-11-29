@@ -136,32 +136,25 @@ export async function startLocalApi(options: {
   // Attach-or-boot (dbx-style): when a persistent daemon already serves this
   // database's endpoint, attach to it instead of owning a second listener —
   // the endpoint (and the copied configuration) then outlives this process.
-  const mcpAccountId = composition.accountService.getCurrentAccount()?.id;
-  const mcpActiveToken = mcpAccountId
-    ? composition.mcp.tokens.getActiveManagedForAccount(mcpAccountId)
-    : null;
-  const mcpCredential = mcpAccountId
-    ? options.managedMcpCredentials?.read(mcpAccountId)
-    : undefined;
-  const daemonServing =
-    mcpActiveToken != null &&
-    mcpCredential != null &&
-    mcpCredential.tokenId === mcpActiveToken.id &&
-    (await isWemailDaemonServing({
-      port: composition.mcp.settings.get().port,
-      fetchToken: () => mcpCredential.token,
-    }));
+  // Read probe inputs from this composition, which is ready before the
+  // caller can assign the LocalApi returned by this function.
+  const daemonProbe = () => ({
+    port: composition.mcp.settings.get().port,
+    fetchToken: () => {
+      const accountId = composition.accountService.getCurrentAccount()?.id;
+      if (!accountId) return null;
+      const active = composition.mcp.tokens.getActiveManagedForAccount(accountId);
+      const credential = options.managedMcpCredentials?.read(accountId);
+      return credential && credential.tokenId === active?.id ? credential.token : null;
+    },
+  });
+  const daemonServing = mcpController.view().enabled && await (
+    options.daemon && process.env.WEMAIL_E2E_MODE !== "1"
+      ? options.daemon.ensure(daemonProbe())
+      : isWemailDaemonServing(daemonProbe())
+  );
   if (daemonServing) {
     await mcpController.bootAttached();
-  } else if (options.daemon && process.env.WEMAIL_E2E_MODE !== "1") {
-    // Daemon missing — spawn it (detached, outlives the GUI) and attach so
-    // the endpoint outlives this process; fall back to self-hosting only
-    // if the daemon couldn't start.
-    if (await options.daemon.ensure()) {
-      await mcpController.bootAttached();
-    } else {
-      await mcpController.boot();
-    }
   } else {
     await mcpController.boot();
   }
@@ -180,7 +173,7 @@ export async function startLocalApi(options: {
       ? async (state) => {
           // Q4 semantics: settings changed → daemon reloads (covers port
           // changes); MCP disabled → daemon dies with it.
-          if (state.enabled) await options.daemon!.restart();
+          if (state.enabled) await options.daemon!.restart(daemonProbe());
           else options.daemon!.stop();
         }
       : undefined,
