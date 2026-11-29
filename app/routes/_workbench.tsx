@@ -1102,7 +1102,11 @@ export function MessageListView({
 		[],
 	);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-	const homeGrouping = folder === Folders.INBOX;
+	const homeGrouping = folder === Folders.INBOX && !urlQuery;
+	// Home zones render unread mail only. If the loaded pages hold no unread at
+	// all, keep fetching until an unread mail shows up or the folder exhausts —
+	// otherwise a fully-read first page fakes "inbox zero" and scrolling can't
+	// even start (too little content to scroll). Search results never group.
 	const virtualMailLayout = useMemo(
 		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
 			grouping: homeGrouping ? "zone" : "date",
@@ -1280,6 +1284,13 @@ export function MessageListView({
 				.slice(0, 3),
 		[folders],
 	);
+	useEffect(() => {
+		if (!homeGrouping) return;
+		if (!query.hasNextPage || query.isFetchingNextPage || query.isLoading) return;
+		if (virtualMailLayout.rows.some((row) => row.kind === "mail")) return;
+		void query.fetchNextPage?.();
+	}, [homeGrouping, query, virtualMailLayout]);
+
 	const visibleVirtualRows = useMemo(() => {
 		const overscan = 240;
 		const start = Math.max(0, listViewport.scrollTop - overscan);
