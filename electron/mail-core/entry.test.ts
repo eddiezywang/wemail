@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
     getSyncCursor: ReturnType<typeof vi.fn<() => Promise<null>>>;
     close: ReturnType<typeof vi.fn>;
   }>,
+  rpcOptions: null as { getRuntimeHealth?: () => Record<string, unknown> } | null,
 }));
 
 vi.mock("../../server/wemail/mail-core/MailCoreAccountRuntime.js", () => ({
@@ -34,7 +35,10 @@ vi.mock("./mail-database-producer.js", () => ({
   },
 }));
 vi.mock("../../server/wemail/mail-core/MailCoreRpcHost.js", () => ({
-  MailCoreRpcHost: class { close() {} },
+  MailCoreRpcHost: class {
+    close() {}
+    constructor(options: { getRuntimeHealth?: () => Record<string, unknown> }) { state.rpcOptions = options; }
+  },
 }));
 vi.mock("../../server/wemail/performance/ResourceGovernor.js", () => ({
   ResourceGovernor: class { start() {} stop() {} },
@@ -67,6 +71,7 @@ beforeEach(async () => {
   vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
   state.runtimes.length = 0;
   state.producers.length = 0;
+  state.rpcOptions = null;
   const parent = new EventEmitter();
   Object.defineProperty(process, "parentPort", { value: parent, configurable: true });
   port = new Port();
@@ -87,6 +92,25 @@ afterEach(async () => {
   vi.restoreAllMocks();
   if (parentPortDescriptor) Object.defineProperty(process, "parentPort", parentPortDescriptor);
   else Reflect.deleteProperty(process, "parentPort");
+});
+
+test("a permanently stale credential surfaces credential-required in health while the runtime cannot boot", async () => {
+  state.producers[0].configureAccount.mockRejectedValue(new Error("stale-credential-generation"));
+  send({ type: "mail-core.configure-account", credential: credential("first") });
+  await settle();
+  const health = state.rpcOptions?.getRuntimeHealth?.() as {
+    accountRuntime: { state: string; accountId: string } | null;
+  };
+  expect(health.accountRuntime).toMatchObject({ state: "credential-required", accountId: "first" });
+
+  // Once configure succeeds the flag clears and health returns to the runtime's own view.
+  state.producers[0].configureAccount.mockResolvedValue();
+  await vi.advanceTimersByTimeAsync(31_000);
+  await settle();
+  expect(state.runtimes).toHaveLength(1);
+  const recovered = state.rpcOptions?.getRuntimeHealth?.() as { accountRuntime: unknown };
+  expect(recovered.accountRuntime).toBeTruthy();
+  expect((recovered.accountRuntime as { state?: string }).state).toBeUndefined();
 });
 
 test("switching accounts stops the old Worker before waiting for new account configuration", async () => {
