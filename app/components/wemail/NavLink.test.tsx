@@ -52,7 +52,7 @@ describe("NavLink", () => {
 		const el = screen.getByTestId("nav-link");
 		// Active row keeps the sidebar surface and uses the coral foreground.
 		expect(el.className).not.toMatch(/bg-paper-4/);
-		expect(el.className).toMatch(/text-coral/);
+		expect(el.className).toMatch(/text-\[color:var\(--accent\)\]/);
 		expect(el.className).not.toMatch(/text-\[#1683ff\]/);
 		expect(el.className).not.toMatch(/shadow-\[/);
 		expect(el.className).not.toMatch(/inset_3px/);

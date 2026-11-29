@@ -13,6 +13,9 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import RecipientDetails from "~/components/email-panel/RecipientDetails";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
+import { useEffect } from "react";
+import { useSenderNameCache } from "~/hooks/useSenderNameCache";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -50,10 +53,6 @@ function senderDisplayName(sender: string): string {
 	return sender.split("@")[0]?.trim() || sender;
 }
 
-function senderInitial(sender: string): string {
-	return Array.from(senderDisplayName(sender))[0]?.toLocaleUpperCase() || "?";
-}
-
 export default function MessageSenderBar({
 	email,
 	mailboxEmail,
@@ -67,6 +66,13 @@ export default function MessageSenderBar({
 	onViewAiText,
 }: MessageSenderBarProps) {
 	const displayName = senderDisplayName(email.sender);
+	const rememberSenderName = useSenderNameCache((s) => s.remember);
+	// The detail fetch resolves the full display name; teach the list so its
+	// avatars/labels upgrade (Fog-like progressive enrichment).
+	useEffect(() => {
+		const addr = email.sender.match(/<([^>]+)>/)?.[1]?.trim() ?? (email.sender.includes("@") ? email.sender.trim() : "");
+		if (addr) rememberSenderName(addr.toLowerCase(), displayName);
+	}, [email.sender, displayName, rememberSenderName]);
 	const hasMoreActions =
 		!!onReplyAll || !!onArchive || !!onDelete || !!onToggleRead || !!onViewSource || !!onViewAiText;
 
@@ -76,10 +82,10 @@ export default function MessageSenderBar({
 			aria-label="发件人信息"
 		>
 			<div
-				className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-coral/12 text-sm font-semibold text-coral"
+				className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
 				aria-hidden="true"
 			>
-				{senderInitial(email.sender)}
+				<SenderAvatar sender={email.sender} size={32} />
 			</div>
 
 			<div className="min-w-0 flex-1 select-text">
