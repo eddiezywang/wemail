@@ -2675,6 +2675,7 @@ export class MailDatabaseWriter {
     const sentAtMs = message.sentAt ? parseTimestampMs(message.sentAt) : null;
     const normalizedSubject = normalizeSubject(message.subject);
     const sender = normalizeAddress(message.from.email);
+    const senderName = message.from.name?.trim() || null;
     const rfcMessageId = normalizeRfcMessageId(message.messageId);
     const structuralFingerprint = sha256Text([
       normalizedSubject,
@@ -2760,11 +2761,11 @@ export class MailDatabaseWriter {
       this.db.prepare(`
         INSERT INTO mail_messages (
           id, public_id, account_id, thread_id, rfc_message_id,
-          normalized_subject, subject, snippet, sender_preview, recipient_preview,
+          normalized_subject, subject, snippet, sender_preview, sender_name, recipient_preview,
           sent_at_ms, received_at_ms, internal_date_ms, size_bytes,
           has_attachments, is_seen, is_flagged, importance,
           primary_folder_id, content_version, row_version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, ?, ?, 1)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, ?, ?, 1)
       `).run(
         id,
         publicId,
@@ -2775,6 +2776,7 @@ export class MailDatabaseWriter {
         message.subject,
         message.snippet,
         sender,
+        senderName,
         this.recipientPreview(message),
         sentAtMs,
         receivedAtMs,
@@ -2830,7 +2832,7 @@ export class MailDatabaseWriter {
       this.db.prepare(`
         UPDATE mail_messages SET
           thread_id = ?, rfc_message_id = COALESCE(?, rfc_message_id),
-          normalized_subject = ?, subject = ?, snippet = ?, sender_preview = ?,
+          normalized_subject = ?, subject = ?, snippet = ?, sender_preview = ?, sender_name = COALESCE(?, sender_name),
           recipient_preview = ?, sent_at_ms = COALESCE(?, sent_at_ms),
           received_at_ms = ?, internal_date_ms = ?,
           has_attachments = ?, primary_folder_id = ?, deleted_at_ms = NULL,
@@ -2843,6 +2845,7 @@ export class MailDatabaseWriter {
         message.subject,
         storedSnippet,
         sender,
+        senderName,
         this.recipientPreview(message),
         sentAtMs,
         receivedAtMs,
