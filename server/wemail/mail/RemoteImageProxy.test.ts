@@ -200,7 +200,7 @@ test("allowFakeIpResolutions: hostname fetch bypasses the fake-IP blocklist", as
   const proxy = new RemoteImageProxy({
     allowFakeIpResolutions: true,
     resolveHostname: async () => ["198.18.0.8"],
-    fetcher: (async (url: URL | RequestInfo) => {
+    fetcher: (async (url: Parameters<typeof fetch>[0]) => {
       seen.push(String(url));
       return new Response(new Uint8Array(png), { status: 200, headers: { "Content-Type": "image/png" } });
     }) as typeof fetch,
