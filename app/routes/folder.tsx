@@ -93,5 +93,6 @@ export default function FolderRoute() {
 	}, [q, virtualFolder, emailsQuery, searchQuery, virtualQuery]);
 
 	return <MessageListView folder={folder} query={query} listTitle={listTitle}
+		showCategoryTabs={virtualFolder === "all-mail"}
 		markAllReadParams={!q && !virtualFolder ? { folder, ...filterParams, ...(tag ? { tag } : {}) } : undefined} />;
 }
