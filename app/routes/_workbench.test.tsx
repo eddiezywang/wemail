@@ -272,6 +272,32 @@ describe("MessageListView", () => {
 		expect(refetch).toHaveBeenCalledTimes(1);
 	});
 
+	it("files receipts under 待读 and keeps notifications for status mail", () => {
+		renderMessageList([
+			makeEmail("receipt", { sender: "no_reply <no_reply@apple.com>", subject: "Apple 提供的收据", read: true }),
+			makeEmail("alert", { sender: "noreply <noreply@icloud.com>", subject: "你的 iCloud 存储空间已满" }),
+		]);
+		// 收据 → 待读（即使发件人是 no_reply）；状态提醒 → 通知
+		expect(screen.getByText("篇待读")).toBeInTheDocument();
+		expect(screen.getByText("条通知")).toBeInTheDocument();
+		expect(screen.getAllByText("Apple 提供的收据").length).toBeGreaterThan(0);
+	});
+
+	it("aggregates unread mail from server-filed folders into one honest line", async () => {
+		foldersMock.mockReturnValue([
+			{ id: "inbox", name: "收件箱", unreadCount: 0 },
+			{ id: "银行", name: "银行", unreadCount: 40 },
+			{ id: "广告邮件", name: "广告邮件", unreadCount: 34 },
+			{ id: "垃圾邮件", name: "垃圾邮件", unreadCount: 9 },
+		]);
+		const user = userEvent.setup();
+		renderMessageList([makeEmail("read-letter", { read: true })]);
+		expect(screen.getByTestId("home-other-folders")).toHaveTextContent("其他文件夹还有 74 封未读");
+		await user.click(screen.getByRole("button", { name: "银行 40" }));
+		expect(screen.getByTestId("location-probe")).toHaveTextContent("/folder/%E9%93%B6%E8%A1%8C");
+		expect(screen.getAllByTestId("other-folder-unread-chip")).toHaveLength(2); // 垃圾邮件被排除
+	});
+
 	it("offers a stop button while collecting unread mail", async () => {
 		let finish!: (value: Awaited<ReturnType<typeof api.listEmails>>) => void;
 		vi.spyOn(api, "listEmails").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));

@@ -179,6 +179,26 @@ describe("MailItem sender avatar", () => {
 		void SenderAvatar;
 	});
 
+	it("renders a readable domain label for bare machine addresses", async () => {
+		const { MailItem } = await import("./MailItem");
+		const { senderLabel } = await import("./SenderAvatar");
+		const { render, screen } = await import("@testing-library/react");
+		// pure helper contract
+		expect(senderLabel("noreply@em.openai.com")).toBe("openai.com");
+		expect(senderLabel("云上贵州 <icloud@example.com>")).toBe("云上贵州");
+		expect(senderLabel("no @ at all")).toBe("no @ at all");
+		const render1 = render(
+			<MailItem
+				id="c"
+				sender="noreply_at_email_openai_com_p626@privaterelay.appleid.com"
+				subject="Hi"
+				date="10月20日"
+			/>,
+		);
+		expect(screen.getByTestId("mail-item")).toHaveTextContent("appleid.com");
+		render1.unmount();
+	});
+
 	describe("稍后回来 label (Back from later)", () => {
 		it("renders the label when snoozedUntil is in the past", () => {
 			const past = new Date(Date.now() - 60_000).toISOString();

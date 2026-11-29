@@ -12,7 +12,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
-import SenderAvatar from "~/components/wemail/SenderAvatar";
+import SenderAvatar, { useSenderLabel } from "~/components/wemail/SenderAvatar";
 import { Checkbox } from "~/components/ui/checkbox";
 import type { MailMenuAnchor } from "./MailContextMenu";
 import { TagPin, type TagPinVariant } from "./TagPin";
@@ -159,6 +159,7 @@ function MailItemBase({
 	const isCheckboxSelected = checkboxSelected ?? selected ?? false;
 	const hasSignals = Boolean(hasAttachment || aiStatus !== "none" || (tags && tags.length > 0));
 	const [isHovered, setIsHovered] = useState(false);
+	const senderLabel = useSenderLabel(senderKey ?? sender);
 
 	const handleActivate = () => {
 		onClick?.(id);
@@ -280,7 +281,7 @@ function MailItemBase({
 								unread ? "font-semibold text-ink" : "font-medium text-ink-2"
 							}`}
 						>
-							{renderHighlightedText(sender, highlightTerms)}
+							{renderHighlightedText(senderLabel, highlightTerms)}
 						</span>
 						<span
 								data-testid="mail-item-subject"

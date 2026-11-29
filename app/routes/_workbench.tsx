@@ -45,7 +45,7 @@ import {
 	useState,
 } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { Folders, getFolderDisplayName, logicalMailKey } from "shared/folders";
+import { Folders, getFolderDisplayName, isSentFolder, SYSTEM_FOLDER_IDS, logicalMailKey } from "shared/folders";
 import { formatListDate } from "shared/dates";
 import { hasDownloadableAttachments } from "shared/wemail/mail";
 import { useMailFilters } from "~/hooks/useMailFilters";
@@ -478,8 +478,12 @@ const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof Magnifyi
  * reference-style home greeting: time-of-day salutation + per-zone counts whose
  * numbers are preceded by up to three stacked sender avatar badges.
  */
-function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean }) {
+interface OtherFolderUnread { id: string; name: string; unreadCount: number }
+
+function HomeGreeting({ accountName, zones, syncing, otherFolders = [] }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean; otherFolders?: OtherFolderUnread[] }) {
 	const hour = new Date().getHours();
+	const navigate = useNavigate();
+	const otherUnreadTotal = otherFolders.reduce((sum, f) => sum + f.unreadCount, 0);
 	const greet = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
 	const active = zones.filter((z) => z.count > 0);
 	return (
@@ -519,6 +523,22 @@ function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zo
 				。
 			</p>
 			)}
+			{otherUnreadTotal > 0 ? (
+				<p className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 text-ui text-ink-3" data-testid="home-other-folders">
+					其他文件夹还有 {otherUnreadTotal} 封未读：
+					{otherFolders.map((f) => (
+						<button
+							key={f.id}
+							type="button"
+							data-testid="other-folder-unread-chip"
+							className="rounded-full bg-paper-2 px-2 py-0.5 text-ui text-ink-2 transition-colors duration-150 hover:bg-sidebar-hover hover:text-ink active:duration-90"
+							onClick={() => navigate(`/folder/${encodeURIComponent(f.id)}`)}
+						>
+							{f.name} {f.unreadCount}
+						</button>
+					))}
+				</p>
+			) : null}
 		</div>
 	);
 }
@@ -536,6 +556,10 @@ function mailRowHeight(detailOpen: boolean): number {
 // Backend mail_system_categories membership is a server follow-up.
 const NOTIFICATION_SENDER_RE = /no[-_. ]?reply|donotreply|notifi|noreply|alert|daemon|postmaster|mailer|security|verify|account[-_ ]?notice|billing|invoice|receipt|remind|calendar|cron|system/i;
 const NEWSLETTER_HINT_RE = /周刊| newsletter|digest|weekly|monthly|daily|blog|订阅|insight|changelog|release|roundup|report|updates|news/i;
+// Receipts/statements are archive-worthy (待读/发票心智), not actionable
+// notifications — the reference client treats receipts as filing material too. Checked
+// against sender AND subject so 「no_reply Apple 提供的收据」 lands here.
+const RECEIPT_HINT_RE = /收据|发票|账单|对账单|订单确认|回执|receipt|invoice|billing|statement/i;
 
 type HomeZone = "letters" | "reading" | "notifications";
 const HOME_ZONES: Array<{ key: HomeZone; label: string; unit: string }> = [
@@ -555,6 +579,7 @@ interface ZoneSummary {
 function classifyInboxZone(email: Email): HomeZone {
 	const raw = (email.sender ?? "").trim();
 	const bare = /^\S+@\S+\.\S+$/.test(raw.replace(/^".*"\s*/, "")) && !/^"/.test(raw) && !raw.includes(" <");
+	if (RECEIPT_HINT_RE.test(raw) || RECEIPT_HINT_RE.test(email.subject ?? "")) return "reading";
 	if (bare || NOTIFICATION_SENDER_RE.test(raw)) return "notifications";
 	if (NEWSLETTER_HINT_RE.test(raw) || NEWSLETTER_HINT_RE.test(email.subject ?? "")) return "reading";
 	return "letters";
@@ -1221,6 +1246,25 @@ export function MessageListView({
 		});
 	}, [query]);
 	const homeGrouping = folder === Folders.INBOX;
+	// reference-consistent honesty line: server-filed folders (银行/广告邮件/custom) hold
+	// unread mail the inbox-scoped home zones never see. Aggregate as one quiet
+	// line; chips navigate — home still zeroes, but stops playing dead.
+	const otherUnreadFolders = useMemo(
+		() =>
+			folders
+				.filter((f) => {
+					if (f.unreadCount <= 0) return false;
+					const id = f.id.toLowerCase();
+					const name = f.name.trim();
+					if ((SYSTEM_FOLDER_IDS as readonly string[]).includes(id)) return false;
+					if (isSentFolder(f.id) || isSentFolder(name)) return false;
+					const excluded = /回收站|已删除|垃圾|病毒|trash|junk|spam|草稿|draft/i;
+					return !excluded.test(id) && !excluded.test(name);
+				})
+				.sort((a, b) => b.unreadCount - a.unreadCount)
+				.slice(0, 3),
+		[folders],
+	);
 	const virtualMailLayout = useMemo(
 		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
 			grouping: homeGrouping ? "zone" : "date",
@@ -1930,7 +1974,7 @@ export function MessageListView({
 								style={{ top: row.top, height: row.height }}
 								data-testid="home-greeting"
 							>
-								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} />
+								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} otherFolders={otherUnreadFolders} />
 							</div>
 						) : row.kind === "header" ? (
 							<div
