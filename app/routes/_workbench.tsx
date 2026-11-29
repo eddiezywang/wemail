@@ -1793,8 +1793,8 @@ export function MessageListView({
 									onClick={() => useUIStore.getState().toggleCommandPalette()}
 									className="mr-0.5 inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-1.5 text-ink-4 transition-colors duration-150 hover:bg-paper-4 hover:text-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
 								>
-									<span className="rounded-sm border border-edge-2 bg-paper-2 px-1 text-[10px] leading-4">Ctrl</span>
-									<span className="rounded-sm border border-edge-2 bg-paper-2 px-1 text-[10px] leading-4">K</span>
+									<span className="rounded-sm border border-edge-2 bg-paper-2 px-1 text-xs leading-4">Ctrl</span>
+									<span className="rounded-sm border border-edge-2 bg-paper-2 px-1 text-xs leading-4">K</span>
 								</button>
 							</TooltipTrigger>
 							<TooltipContent>命令面板：全局搜索、直达与命令</TooltipContent>
