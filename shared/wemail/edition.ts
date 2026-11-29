@@ -51,6 +51,8 @@ export interface EditionFeatures {
   allowanceInvoice?: boolean;
   enterpriseDirectory?: boolean;
   officeSceneDetection?: boolean;
+  /** Avatar-free list + notification summary rows for notification-heavy mailboxes. */
+  simpleInbox?: boolean;
 }
 
 /** Feature switches as served to the renderer: always a complete object
@@ -61,6 +63,7 @@ export interface PublicEditionFeatures {
   allowanceInvoice: boolean;
   enterpriseDirectory: boolean;
   officeSceneDetection: boolean;
+  simpleInbox: boolean;
 }
 
 export const OPEN_EDITION_FEATURES: PublicEditionFeatures = {
@@ -68,6 +71,7 @@ export const OPEN_EDITION_FEATURES: PublicEditionFeatures = {
   allowanceInvoice: false,
   enterpriseDirectory: false,
   officeSceneDetection: false,
+  simpleInbox: false,
 };
 
 /** Full runtime configuration (server-side only). */
@@ -107,6 +111,7 @@ export function toPublicEditionInfo(config: EditionRuntimeConfig): PublicEdition
       allowanceInvoice: config.features?.allowanceInvoice ?? false,
       enterpriseDirectory: config.features?.enterpriseDirectory ?? false,
       officeSceneDetection: config.features?.officeSceneDetection ?? false,
+      simpleInbox: config.features?.simpleInbox ?? false,
     },
   };
 }
@@ -280,6 +285,7 @@ export function validateEditionRuntimeConfig(config: unknown): EditionRuntimeCon
       "allowanceInvoice",
       "enterpriseDirectory",
       "officeSceneDetection",
+      "simpleInbox",
     ] as const) {
       const value = rawFeatures[key];
       if (value === undefined) continue;

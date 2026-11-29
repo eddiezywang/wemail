@@ -23,6 +23,7 @@ const ALL_OFF = {
 	allowanceInvoice: false,
 	enterpriseDirectory: false,
 	officeSceneDetection: false,
+	simpleInbox: false,
 };
 
 function wrapperFor(client: QueryClient) {
@@ -75,6 +76,7 @@ describe("useEditionFeatures", () => {
 				allowanceInvoice: true,
 				enterpriseDirectory: true,
 				officeSceneDetection: true,
+				simpleInbox: true,
 			},
 		});
 		const { result } = renderHook(() => useEditionFeatures(), {
@@ -86,6 +88,7 @@ describe("useEditionFeatures", () => {
 			allowanceInvoice: true,
 			enterpriseDirectory: true,
 			officeSceneDetection: true,
+			simpleInbox: true,
 		});
 	});
 
@@ -108,6 +111,7 @@ describe("useEditionFeatures", () => {
 			allowanceInvoice: false,
 			enterpriseDirectory: false,
 			officeSceneDetection: true,
+			simpleInbox: false,
 		});
 	});
 

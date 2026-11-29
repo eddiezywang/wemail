@@ -168,10 +168,10 @@ describe("CommandPalette", () => {
 	it("shows the search-mail anchor row first for any query", async () => {
 		renderPalette(<CommandPalette />);
 		fireEvent.change(screen.getByTestId("command-palette-input"), {
-			target: { value: "对标" },
+			target: { value: "预算" },
 		});
 
-		const anchor = await screen.findByText(/搜索邮件 “对标”/);
+		const anchor = await screen.findByText(/搜索邮件 “预算”/);
 		expect(anchor).toBeInTheDocument();
 		// The anchor is the first selectable row.
 		expect(document.querySelector('[data-cmd-index="0"]')).toHaveTextContent("搜索邮件");

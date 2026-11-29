@@ -24,5 +24,6 @@ export function useEditionFeatures(): PublicEditionFeatures {
     allowanceInvoice: data?.features?.allowanceInvoice ?? false,
     enterpriseDirectory: data?.features?.enterpriseDirectory ?? false,
     officeSceneDetection: data?.features?.officeSceneDetection ?? false,
+    simpleInbox: data?.features?.simpleInbox ?? false,
   };
 }

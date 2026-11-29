@@ -29,7 +29,7 @@ const notifications = [
 	email({ id: "n1", date: "2026-11-19T10:00:00Z", sender: "no-reply@service.com" }),
 ];
 
-describe("layoutVirtualMailRows — 待读区按月归档 (对标 5.B-14)", () => {
+describe("layoutVirtualMailRows — 待读区按月归档", () => {
 	it("leaves no triage section when all inbox notifications are read", () => {
 		const { rows } = layoutVirtualMailRows(
 			notifications.map((notification) => ({ ...notification, read: true })),

@@ -37,7 +37,7 @@ export interface MailItemProps {
 	snippet: string;
 	highlightTerms?: string[];
 	date: string | Date;
-	/** Present-and-past ⇒ row renders the 稍后回来 label (对标 "Back from later"). */
+	/** Present-and-past ⇒ row renders the 稍后回来 (back from later) label. */
 	snoozedUntil?: string;
 	unread?: boolean;
 	/** 内部模式关闭头像列（系统通知账号无品牌 icon）。 */
@@ -167,7 +167,7 @@ function MailItemBase({
 	const handleActivate = () => {
 		onClick?.(id);
 	};
-	// 对标 “Back from later”: a returned snooze keeps its past snoozedUntil
+	// A returned snooze keeps its past snoozedUntil
 	// (reads expire it without a cleanup write), so past-date + present ⇒ label.
 	const backFromLater = !!snoozedUntil && new Date(snoozedUntil).getTime() <= Date.now();
 	const backFromLaterLabel = backFromLater ? (

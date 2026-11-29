@@ -31,6 +31,7 @@ const VALID_INTERNAL: EditionRuntimeConfig = {
     allowanceInvoice: true,
     enterpriseDirectory: true,
     officeSceneDetection: true,
+    simpleInbox: true,
   },
 };
 
@@ -183,6 +184,7 @@ describe("validateEditionRuntimeConfig", () => {
       allowanceInvoice: true,
       enterpriseDirectory: true,
       officeSceneDetection: true,
+      simpleInbox: true,
     });
   });
 
@@ -194,6 +196,7 @@ describe("validateEditionRuntimeConfig", () => {
       allowanceInvoice: false,
       enterpriseDirectory: false,
       officeSceneDetection: false,
+      simpleInbox: false,
     });
   });
 
@@ -270,6 +273,7 @@ describe("toPublicEditionInfo", () => {
       allowanceInvoice: false,
       enterpriseDirectory: false,
       officeSceneDetection: false,
+      simpleInbox: false,
     });
   });
 });

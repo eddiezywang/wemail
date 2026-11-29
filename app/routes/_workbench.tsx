@@ -484,7 +484,7 @@ const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof Magnifyi
  */
 interface OtherFolderUnread { id: string; name: string; unreadCount: number }
 
-function HomeGreeting({ accountName, zones, syncing, otherFolders = [], internal = false }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean; otherFolders?: OtherFolderUnread[]; internal?: boolean }) {
+function HomeGreeting({ accountName, zones, syncing, otherFolders = [], internal: simple = false }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean; otherFolders?: OtherFolderUnread[]; internal?: boolean }) {
 	const hour = new Date().getHours();
 	const navigate = useNavigate();
 	const otherUnreadTotal = otherFolders.reduce((sum, f) => sum + f.unreadCount, 0);
@@ -512,7 +512,7 @@ function HomeGreeting({ accountName, zones, syncing, otherFolders = [], internal
 					<span key={z.key} className="inline-flex items-center">
 						{i > 0 ? <span className="mx-1 text-ink-3">和</span> : null}
 						<span className="inline-flex items-center">
-{internal ? null : (
+{simple ? null : (
 							<span className="mr-1.5 inline-flex -space-x-1.5 translate-y-1 items-center align-middle">
 								{z.senders.map((s, j) => (
 									<FaviconAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
@@ -520,7 +520,7 @@ function HomeGreeting({ accountName, zones, syncing, otherFolders = [], internal
 							</span>
 							)}
 							<span className="font-medium text-ink">
-								{internal ? z.count : <RollingNumber value={z.count} />}
+								{simple ? z.count : <RollingNumber value={z.count} />}
 							</span>
 							<span className="mx-0.5">{z.unit}</span>
 						</span>
@@ -592,7 +592,7 @@ function classifyInboxZone(email: Email): HomeZone {
 }
 
 function zoneIncludes(email: Email): boolean {
-	// 对标 semantics: Home is the UNREAD triage surface — handled mail (read)
+	// Home is the UNREAD triage surface — handled mail (read)
 	// leaves every zone, reachable via All Mail. Without this, read receipts
 	// pile up in 待读 forever on providers without an archive folder (163),
 	// where 完成 can only mark read.
@@ -626,7 +626,7 @@ function bucketEmailsByZone(emails: Email[]): DateBucket[] {
 	return HOME_ZONES.map((z) => buckets.get(z.key)!).filter((b) => b.emails.length > 0);
 }
 
-// 内部模式通知聚合：主题在「，/:/、」处截断为前缀，同发件人同前缀 ≥3 封折叠。
+// Simple mode notification grouping: subject is cut at the first separator into a prefix; ≥3 mails from one sender sharing a prefix fold into a summary row.
 function internalGroupPrefix(subject: string): string {
 	const stripped = subject.replace(/^(?:re|fw|fwd|回复|转发)\s*[:：]\s*/i, "");
 	const cut = stripped.search(/[,，:：]/);
@@ -701,7 +701,7 @@ export function layoutVirtualMailRows(
 			}
 			continue;
 		}
-		// 对标 Reading 按月归档（分析文档 5.B-14）：待读区跨月时插入月份子头，
+		// Reading zone archives by month: insert a month sub-header when the zone spans months,
 		// 单月不加噪；折叠键带月份后缀，与现有 collapse 机制共用。
 		if (opts?.grouping === "zone" && bucket.key === "zone:reading") {
 			const months = bucketEmailsByDate(bucket.emails);
@@ -1152,7 +1152,7 @@ export function MessageListView({
 	);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 	const homeGrouping = folder === Folders.INBOX && !urlQuery;
-	const { internal } = useMailMode();
+	const { simple } = useMailMode();
 	// Home zones render unread mail only. If the loaded pages hold no unread at
 	// all, keep fetching until an unread mail shows up or the folder exhausts —
 	// otherwise a fully-read first page fakes "inbox zero" and scrolling can't
@@ -1161,9 +1161,9 @@ export function MessageListView({
 		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
 			grouping: homeGrouping ? "zone" : "date",
 			greeting: homeGrouping,
-			internalMode: internal,
+			internalMode: simple,
 		}),
-		[emails, collapsedBuckets, selectedEmailId, homeGrouping, internal],
+		[emails, collapsedBuckets, selectedEmailId, homeGrouping, simple],
 	);
 	const inboxHasTriageMail = homeGrouping && virtualMailLayout.rows.some((row) => row.kind === "header");
 	// Select-all must cover exactly what the list renders: zone grouping hides
@@ -2066,7 +2066,7 @@ export function MessageListView({
 								style={{ top: row.top, height: row.height }}
 								data-testid="home-greeting"
 							>
-								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} otherFolders={otherUnreadFolders} internal={internal} />
+								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} otherFolders={otherUnreadFolders} internal={simple} />
 							</div>
 						) : row.kind === "header" ? (
 							<div
@@ -2124,7 +2124,7 @@ export function MessageListView({
 								onToggleStar={toggleStar}
 								snoozedUntil={row.email.snoozedUntil}
 								onClick={handleSelectEmail}
-								showAvatar={!internal}
+								showAvatar={!simple}
 								highlightTerms={highlightTerms}
 								tags={invoiceStatusTagForList(row.email, allowanceInvoice)}
 							/>
