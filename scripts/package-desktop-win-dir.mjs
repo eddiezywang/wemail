@@ -222,6 +222,7 @@ function verify() {
   const moduleBytes=assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   const appBytes=assertPackagedAppSize(appDir);
   console.log(`[package] packaged app: ${formatBytes(appBytes)} (node_modules ${formatBytes(moduleBytes)})`);
+  pruneElectronLocales(outDir, pkg.build?.electronLanguages);
 }
 const delay=(ms)=>new Promise((r)=>setTimeout(r,ms));
 async function smoke() { if (process.platform!=="win32") return; const child=spawn(exePath,[],{cwd:outDir,stdio:"ignore"}); let exited=false; child.once("exit",()=>{exited=true;}); await delay(5000); if(exited) throw new Error("packaged app exited early"); spawnSync("taskkill.exe",["/PID",String(child.pid),"/T","/F"],{stdio:"ignore"}); }
@@ -256,7 +257,7 @@ function installer() {
   const artifactName = `WeMail-${pkg.version}-x64`;
   const installerPath=path.join(root,"dist",`${artifactName}.exe`);
   const blockMapPath=`${installerPath}.blockmap`;
-  pruneElectronLocales(outDir, pkg.build?.electronLanguages);
+  pruneElectronLocales(outDir, pkg.build?.electronLanguages); // idempotent; covers --installer-only on an old unpacked dir
   assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   assertPackagedAppSize(appDir);
   const cacheRoot=ensureDesktopBuildCacheRoot({root});
