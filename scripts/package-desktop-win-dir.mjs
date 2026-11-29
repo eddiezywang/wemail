@@ -57,8 +57,9 @@ function syncDirectory(from, to) {
  * (~47 MB). Apply pkg.build.electronLanguages here so the installer and the
  * unpacked dir stay consistent with the macOS (standard-flow) build.
  */
-function pruneElectronLocales(outDir, languages) {
-  const wanted = Array.isArray(languages) ? languages : [];
+function pruneElectronLocales(outDir) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const wanted = Array.isArray(pkg.build?.electronLanguages) ? pkg.build.electronLanguages : [];
   if (wanted.length === 0) return;
   const localesDir = path.join(outDir, "locales");
   if (!fs.existsSync(localesDir)) return;
@@ -222,7 +223,7 @@ function verify() {
   const moduleBytes=assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   const appBytes=assertPackagedAppSize(appDir);
   console.log(`[package] packaged app: ${formatBytes(appBytes)} (node_modules ${formatBytes(moduleBytes)})`);
-  pruneElectronLocales(outDir, pkg.build?.electronLanguages);
+  pruneElectronLocales(outDir);
 }
 const delay=(ms)=>new Promise((r)=>setTimeout(r,ms));
 async function smoke() { if (process.platform!=="win32") return; const child=spawn(exePath,[],{cwd:outDir,stdio:"ignore"}); let exited=false; child.once("exit",()=>{exited=true;}); await delay(5000); if(exited) throw new Error("packaged app exited early"); spawnSync("taskkill.exe",["/PID",String(child.pid),"/T","/F"],{stdio:"ignore"}); }
@@ -257,7 +258,7 @@ function installer() {
   const artifactName = `WeMail-${pkg.version}-x64`;
   const installerPath=path.join(root,"dist",`${artifactName}.exe`);
   const blockMapPath=`${installerPath}.blockmap`;
-  pruneElectronLocales(outDir, pkg.build?.electronLanguages); // idempotent; covers --installer-only on an old unpacked dir
+  pruneElectronLocales(outDir); // idempotent; covers --installer-only on an old unpacked dir
   assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   assertPackagedAppSize(appDir);
   const cacheRoot=ensureDesktopBuildCacheRoot({root});
