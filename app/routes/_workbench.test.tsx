@@ -18,6 +18,7 @@ import {
 	RouteEmailSelectionReset,
 } from "./_workbench";
 import api from "~/services/api";
+import { useJobStore } from "~/hooks/useJobStore";
 
 const { toastSuccessMock, listCategoriesMock, foldersMock } = vi.hoisted(() => ({
 	toastSuccessMock: vi.fn(),
@@ -372,7 +373,14 @@ describe("MessageListView", () => {
 		const update = vi.spyOn(api, "updateEmail").mockResolvedValue({ ok: true });
 		renderMessageList([makeEmail("visible", { read: false })], "/", { markAllReadParams: { folder: "inbox" } });
 		await userEvent.click(screen.getByRole("button", { name: "全部标为已读" }));
-		await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledWith("已将 1 封邮件标为已读"));
+		// Success lives on the job card alone (flips done, fades itself out) —
+		// no duplicate toast (one action, one surface).
+		await waitFor(() => {
+			const card = useJobStore.getState().jobs["mark-all-read"];
+			expect(card?.done).toBe(true);
+			expect(card?.title).toBe("已标为已读 1 封");
+		});
+		expect(toastSuccessMock).not.toHaveBeenCalledWith("已将 1 封邮件标为已读");
 		expect(list).toHaveBeenCalledWith(expect.any(String), { folder: "inbox", unread: "1", limit: "500" }, { signal: expect.any(AbortSignal) });
 		expect(update).toHaveBeenCalledWith(expect.any(String), "not-loaded", { read: true });
 	});

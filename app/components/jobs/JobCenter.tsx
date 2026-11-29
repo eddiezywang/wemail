@@ -76,6 +76,21 @@ function JobCard({ job }: { job: Job }) {
 	const isDone = job.done === true;
 	const percent = job.progress.percent;
 	const Icon = FILE_KIND_ICONS[job.fileKind ?? "file"];
+	// A done card may only linger when it carries a follow-up action (onOpen).
+	// Otherwise it is a receipt — receipts belong to the top-centre toast, and
+	// a duplicate squatting top-right forever is the two-boxes-one-message
+	// problem. Fade out on the toast rhythm (3.5s) instead.
+	const [exiting, setExiting] = useState(false);
+	useEffect(() => {
+		if (!isDone || job.onOpen) return;
+		const timer = window.setTimeout(() => setExiting(true), 3500);
+		return () => window.clearTimeout(timer);
+	}, [isDone, job]);
+	useEffect(() => {
+		if (!exiting) return;
+		const timer = window.setTimeout(() => dismissJob(job.id), 140);
+		return () => window.clearTimeout(timer);
+	}, [exiting, job.id, dismissJob]);
 
 	return (
 		<div
@@ -83,7 +98,13 @@ function JobCard({ job }: { job: Job }) {
 			aria-live="polite"
 			data-testid="job-center-card"
 			data-state={isDone ? "done" : "running"}
-			className="wm-job-enter group relative w-[344px] cursor-pointer rounded-[24px] border border-edge bg-paper-2 p-3.5 pr-4 shadow-[var(--shadow-3)]"
+			className={cn(
+			"wm-job-enter group relative w-[344px] cursor-pointer rounded-xl border border-edge bg-paper p-3 pr-4 shadow-[var(--shadow-2)]",
+			// Same corner/border/shadow family as the sonner toast; only the
+			// width and progress bar distinguish a job from a receipt.
+			"transition-opacity ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none",
+			exiting ? "opacity-0 duration-[140ms]" : "opacity-100 duration-200",
+		)}
 			onClick={() => {
 				dismissJob(job.id);
 				job.onOpen?.();
@@ -170,3 +191,4 @@ export function JobCenter() {
 		</div>
 	);
 }
+

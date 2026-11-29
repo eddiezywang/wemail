@@ -1624,7 +1624,10 @@ export function MessageListView({
 				completeJob("mark-all-read", "部分邮件未完成", `已标为已读 ${result.marked} 封，失败 ${result.failed} 封`);
 			}
 			else {
-				toast.success(result.marked ? `已将 ${result.marked} 封邮件标为已读` : "当前范围没有未读邮件");
+				// Success is carried by the job card alone (it flips done and
+				// fades on its own) — a toast here duplicates it top-centre vs
+				// top-right, the two-boxes-one-message antipattern. Toasts stay
+				// reserved for paths that need to interrupt (stopped/failed).
 				completeJob("mark-all-read", result.marked ? `已标为已读 ${result.marked} 封` : "没有未读邮件", "当前范围已全部处理");
 			}
 		} catch (error) {
