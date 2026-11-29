@@ -66,6 +66,7 @@ interface SummaryRow {
   subject: string;
   snippet: string;
   sender_preview: string;
+  sender_name: string | null;
   recipient_preview: string;
   received_at_ms: bigint;
   sent_at_ms: bigint | null;
@@ -74,6 +75,7 @@ interface SummaryRow {
   is_flagged: bigint;
   flags_bits: bigint;
   folder_path: string | null;
+  snoozed_until_ms: bigint | null;
 }
 
 interface DraftRow {
@@ -231,6 +233,7 @@ export class MailDatabaseQueryRepository {
         messages.subject,
         messages.snippet,
         messages.sender_preview,
+        messages.sender_name,
         messages.received_at_ms,
         messages.sent_at_ms,
         messages.has_attachments,
@@ -247,6 +250,7 @@ export class MailDatabaseQueryRepository {
       subject: string;
       snippet: string;
       sender_preview: string;
+      sender_name: string | null;
       received_at_ms: bigint;
       sent_at_ms: bigint | null;
       has_attachments: bigint;
@@ -262,7 +266,7 @@ export class MailDatabaseQueryRepository {
       accountId: row.account_public_id,
       folder: "",
       messageId: row.public_id,
-      from: { email: row.sender_preview },
+      from: { email: row.sender_preview, ...(row.sender_name ? { name: row.sender_name } : {}) },
       to: [],
       cc: [],
       bcc: [],
@@ -467,6 +471,7 @@ export class MailDatabaseQueryRepository {
         messages.subject,
         messages.snippet,
         messages.sender_preview,
+        messages.sender_name,
         messages.recipient_preview,
         messages.received_at_ms,
         messages.sent_at_ms,
@@ -757,12 +762,14 @@ export class MailDatabaseQueryRepository {
         messages.subject,
         messages.snippet,
         messages.sender_preview,
+        messages.sender_name,
         messages.recipient_preview,
         messages.received_at_ms,
         messages.sent_at_ms,
         messages.has_attachments,
         messages.is_seen,
         messages.is_flagged,
+        messages.snoozed_until_ms,
         COALESCE((SELECT flags_bits FROM mail_message_instances WHERE id = messages.primary_instance_id), 0) AS flags_bits,
         folders.remote_path AS folder_path
       FROM mail_messages messages
@@ -1331,7 +1338,7 @@ export class MailDatabaseQueryRepository {
       folder: row.folder_path ?? "",
       messageId: row.rfc_message_id ?? row.public_id,
       ...(row.thread_public_id ? { threadId: row.thread_public_id } : {}),
-      from: { email: row.sender_preview },
+      from: { email: row.sender_preview, ...(row.sender_name ? { name: row.sender_name } : {}) },
       to: row.recipient_preview
         ? row.recipient_preview.split(",").map((email) => ({ email: email.trim() })).filter((value) => value.email)
         : [],
@@ -1348,6 +1355,9 @@ export class MailDatabaseQueryRepository {
         answered: (Number(row.flags_bits) & 4) !== 0,
         draft: (Number(row.flags_bits) & 8) !== 0,
       },
+      ...(row.snoozed_until_ms !== null
+        ? { snoozedUntil: new Date(Number(row.snoozed_until_ms)).toISOString() }
+        : {}),
     };
   }
 

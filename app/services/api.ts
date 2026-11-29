@@ -5,6 +5,20 @@
 
 import type { Email, Folder, Mailbox } from "~/types";
 import { waitForMailRefresh } from "~/lib/mailRefresh";
+
+/**
+ * account-unavailable 可能是密码过期：探测 health，凭据失效时抛 MAIL_CREDENTIAL_INVALID，
+ * 让 handleRefresh 等调用方弹更新密码弹窗而不是报「服务暂时不可用」。
+ */
+async function throwAccountUnavailable(mailCore: NonNullable<NonNullable<Window["wemailDesktop"]>["mailCore"]>): Promise<never> {
+	const health = await mailCore.health().catch(() => undefined);
+	if (health?.accountRuntime?.state === "credential-required") {
+		const error = new Error("邮箱登录已失效，请重新登录。");
+		error.name = "MAIL_CREDENTIAL_INVALID";
+		throw error;
+	}
+	throw new ApiError(503, { error: "active account is unavailable in mail core" });
+}
 import type { EmailIntelligenceState } from "~/types/wemail";
 import type {
 	InvoiceMailState,
@@ -1810,7 +1824,7 @@ const api = {
 				if (!account?.id) throw new ApiError(503, { error: "no active mail account" });
 				const result = await mailCore.refreshMail(account.id);
 				if (result.status === "account-unavailable" || !result.jobId) {
-					throw new ApiError(503, { error: "active account is unavailable in mail core" });
+					await throwAccountUnavailable(mailCore);
 				}
 				return { queued: true, inserted: 0, updated: 0 } satisfies WemailSyncResponse;
 			},
@@ -1836,7 +1850,7 @@ const api = {
 				if (!account?.id) throw new ApiError(503, { error: "no active mail account" });
 				const result = await mailCore.refreshMail(account.id);
 				if (result.status === "account-unavailable" || !result.jobId) {
-					throw new ApiError(503, { error: "active account is unavailable in mail core" });
+					await throwAccountUnavailable(mailCore);
 				}
 				const completed = await waitForMailRefresh(account.id, result, () => mailCore.health());
 				return {
