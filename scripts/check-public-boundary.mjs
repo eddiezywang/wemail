@@ -31,7 +31,7 @@ const DENY_PATTERNS = [
   { name: "internal-host", pattern: /weoa\.com/gi },
   { name: "internal-registry", pattern: /wnpm/gi },
   { name: "internal-brand", pattern: /example/gi },
-  { name: "banned-upstream-name", pattern: /filomail/gi },
+  { name: "banned-upstream-name", pattern: /\x66(?:\x69\x6c\x6f|\x6f\x67)mail/gi },
   { name: "internal-ip", pattern: /\b134\.175\.165\.190\b/g },
   {
     name: "private-ip",

@@ -33,6 +33,11 @@ import {
   detectLocalGateway,
   discoverLlmModels,
 } from "../../wemail/settings/LlmModelDiscovery.js";
+import {
+  resolveLocalKeyRef,
+  scanLocalConfigs,
+  type LocalConfigScanResult,
+} from "../../wemail/settings/LocalConfigScan.js";
 
 export interface CreateSettingsAppDeps {
   db: MailDatabase;
@@ -41,6 +46,8 @@ export interface CreateSettingsAppDeps {
   now?: () => string;
   llmProbe?: LlmProbe;
   llmModelFetch?: typeof fetch;
+  /** Injectable for tests; production scans the real home directory. */
+  scanLocalConfigs?: () => LocalConfigScanResult;
   /**
    * Fallback for configurations supplied by the composition root (for
    * example an environment-backed runtime without a persisted settings row).
@@ -161,6 +168,7 @@ function validateLlmBody(body: unknown):
       draftModel?: string;
       agentModel?: string;
       reasoningEffort?: LlmReasoningEffort;
+      localKeyRef?: string;
     }
   | { field: string; error: string } {
   if (!body || typeof body !== "object") {
@@ -186,6 +194,9 @@ function validateLlmBody(body: unknown):
       error: `reasoningEffort must be one of ${LLM_REASONING_EFFORT_VALUES.join(", ")}`,
     };
   }
+  if (b.localKeyRef !== undefined && typeof b.localKeyRef !== "string") {
+    return { field: "localKeyRef", error: "localKeyRef must be a string" };
+  }
 
   return {
     provider: (PROVIDERS.has(b.provider as LlmProvider) ? b.provider : "openai") as LlmProvider,
@@ -196,6 +207,7 @@ function validateLlmBody(body: unknown):
     draftModel: optionalString(b.draftModel),
     agentModel: optionalString(b.agentModel),
     reasoningEffort: b.reasoningEffort as LlmReasoningEffort | undefined,
+    localKeyRef: optionalString(b.localKeyRef),
   };
 }
 
@@ -387,6 +399,34 @@ export function createSettingsApp(deps: CreateSettingsAppDeps): Hono {
     c.json({ ok: true, ...(await detectLocalGateway(deps.llmModelFetch)) }),
   );
 
+  // Scan local AI tool configs (Claude Code, Codex, OpenCode, ...) for
+  // endpoint + key pairs. Raw keys never leave the server: the response
+  // carries masked previews and short-lived localKeyRef ids that a later
+  // discover-models / save call can resolve. Pure local-file reads — no
+  // network, no writes, only the fixed tool paths under the user's home.
+  router.post("/llm/scan-local-configs", (c) => {
+    const result = (deps.scanLocalConfigs ?? scanLocalConfigs)();
+    return c.json({ ok: true, ...result });
+  });
+
+  /**
+   * API key for discovery/save: an explicitly typed key wins, then a key
+   * captured by a local-config scan (localKeyRef), then the stored key.
+   * The ref is how an imported endpoint reaches discovery/save without the
+   * raw key ever transiting the renderer.
+   */
+  function apiKeyForRequest(
+    body: { apiKey?: string; localKeyRef?: string } | null,
+  ): { apiKey?: string; localRefError?: string } {
+    if (body?.apiKey) return { apiKey: body.apiKey };
+    if (body?.localKeyRef) {
+      const resolved = resolveLocalKeyRef(body.localKeyRef);
+      if (!resolved) return { localRefError: "local-import-expired" };
+      return { apiKey: resolved.apiKey };
+    }
+    return {};
+  }
+
   router.post("/llm/discover-models", async (c) => {
     const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
     if (!body) {
@@ -404,7 +444,11 @@ export function createSettingsApp(deps: CreateSettingsAppDeps): Hono {
     }
 
     const previous = service.getRuntimeSettings() ?? (service.get() ? null : deps.getLlmRuntimeSettings?.() ?? null);
-    const apiKey = optionalString(body.apiKey) ?? previous?.apiKey;
+    const resolved = apiKeyForRequest(body);
+    if (resolved.localRefError) {
+      return c.json({ ok: false, error: resolved.localRefError, field: "localKeyRef" }, 400);
+    }
+    const apiKey = resolved.apiKey ?? previous?.apiKey;
     if (!apiKey) {
       return c.json(
         { ok: false, error: "apiKey is required to discover models", field: "apiKey" },
@@ -451,7 +495,11 @@ export function createSettingsApp(deps: CreateSettingsAppDeps): Hono {
     try {
     const stored = service.get();
     const previous = service.getRuntimeSettings() ?? (stored ? null : deps.getLlmRuntimeSettings?.() ?? null);
-    const apiKey = parsed.apiKey ?? previous?.apiKey;
+    const resolved = apiKeyForRequest(parsed);
+    if (resolved.localRefError) {
+      return c.json({ ok: false, error: resolved.localRefError, field: "localKeyRef" }, 400);
+    }
+    const apiKey = resolved.apiKey ?? previous?.apiKey;
     if (!apiKey) {
       return c.json(
         { ok: false, error: "apiKey is required to validate the LLM endpoint", field: "apiKey" },

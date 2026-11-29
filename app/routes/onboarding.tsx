@@ -29,12 +29,14 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { ModelPicker } from "~/components/llm/ModelPicker";
+import { LocalConfigImport } from "~/components/llm/LocalConfigImport";
 import { handleExternalLinkClick } from "~/lib/external-links";
 import { getUserFacingError } from "~/lib/user-facing-error";
 import { durationBucket, normalizeTelemetryErrorClass, trackTelemetry } from "~/lib/telemetry";
 import api, { ApiError,
 	type DiscoveredLlmModel,
 	type MailAccountLoginInput,
+	type ScannedLocalEndpoint,
 } from "~/services/api";
 import { useDiscoverLlmModels } from "~/queries/llmSettings";
 import { useCurrentAccount } from "~/queries/currentAccount";
@@ -703,22 +705,26 @@ function AiModelStep({ onContinue }: { onContinue: () => void | Promise<void> })
 	const [defaultModel, setDefaultModel] = useState("");
 	const [models, setModels] = useState<DiscoveredLlmModel[]>([]);
 	const [error, setError] = useState<string | null>(null);
-	const [localDetected, setLocalDetected] = useState(false);
-	const [localRequiresAuth, setLocalRequiresAuth] = useState(false);
-	const probedRef = useRef(false);
+	// 本机导入：选中端点后密钥留在服务端，渲染端只持有 localKeyRef。
+	const [localImport, setLocalImport] = useState<{ ref: string; source: string; preview: string } | null>(null);
+	const [scanDismissed, setScanDismissed] = useState(false);
 	const discover = useDiscoverLlmModels();
 	const runDiscovery = discover.mutate;
-	const discoverModels = useCallback(() => {
-		if (!apiKey.trim()) return;
+	const discoverModels = useCallback((input?: { baseUrl?: string; localKeyRef?: string; preferFirst?: boolean }) => {
+		const ref = input?.localKeyRef;
+		if (!apiKey.trim() && !ref) return;
 		runDiscovery(
 			{
-				baseUrl: baseUrl.trim() || undefined,
-				apiKey: apiKey.trim(),
+				baseUrl: input?.baseUrl ?? (baseUrl.trim() || undefined),
+				...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+				...(ref && !apiKey.trim() ? { localKeyRef: ref } : {}),
 			},
 			{
 				onSuccess: (result) => {
 					setModels(result.models);
-					if (result.models.length === 1) {
+					if (input?.preferFirst && result.models.length > 0) {
+						setDefaultModel(result.models[0]!.id);
+					} else if (result.models.length === 1) {
 						setDefaultModel((current) => current || result.models[0]!.id);
 					}
 				},
@@ -727,67 +733,37 @@ function AiModelStep({ onContinue }: { onContinue: () => void | Promise<void> })
 		);
 	}, [apiKey, baseUrl, runDiscovery]);
 
-	// One-shot background probe of the local sub2agent gateway (127.0.0.1:8989).
-	// Prefill ONLY when the gateway is reachable AND a real model discovery
-	// with the fixed "sub2agent" API key succeeds — i.e. 8989 + sub2agent
-	// actually returns models. If either step fails, nothing is prefilled
-	// so the user is never handed a broken configuration.
-	useEffect(() => {
-		if (probedRef.current) return;
-		probedRef.current = true;
-		let cancelled = false;
-		void api
-			.detectLocalLlmGateway()
-			.then(async (result) => {
-				if (cancelled || !result.reachable) return;
-				const gatewayBaseUrl = result.baseUrl || "";
-				// Verify the gateway actually serves models with the fixed key.
-				try {
-					const discovery = await api.discoverLlmModels({
-						baseUrl: gatewayBaseUrl || undefined,
-						apiKey: "sub2agent",
-					});
-					if (cancelled || !discovery.models?.length) return;
-					setBaseUrl((current) => current || gatewayBaseUrl);
-					setApiKey((current) => current || "sub2agent");
-					setModels((current) =>
-						current.length ? current : discovery.models,
-					);
-					if (discovery.models.length === 1) {
-						setDefaultModel(
-							(current) => current || discovery.models[0]!.id,
-						);
-					}
-					setLocalDetected(true);
-					setLocalRequiresAuth(result.requiresAuth === true);
-				} catch {
-					// Model discovery with sub2agent failed — do not prefill.
-				}
-			})
-			.catch(() => {
-				// Probing must never block or disturb onboarding.
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, []);
+	/** 应用本机扫描选中的端点：预填 URL 并用 localKeyRef 触发发现。 */
+	const applyImport = (endpoint: ScannedLocalEndpoint) => {
+		setLocalImport({
+			ref: endpoint.id,
+			source: endpoint.sources[0] ?? "本机配置",
+			preview: endpoint.keyPreview,
+		});
+		setModels([]);
+		discover.reset();
+		setBaseUrl(endpoint.baseUrl);
+		discoverModels({ baseUrl: endpoint.baseUrl, localKeyRef: endpoint.id, preferFirst: true });
+	};
 
 	useEffect(() => {
 		if (!apiKey.trim()) {
-			// Keep models prefilled by the local-gateway probe instead of
+			// Keep models prefilled by the local-import discovery instead of
 			// clearing them the moment the user edits the base URL.
-			if (!localDetected) setModels([]);
+			if (!localImport) setModels([]);
 			return;
 		}
 		const timer = window.setTimeout(discoverModels, 600);
 		return () => window.clearTimeout(timer);
-	}, [apiKey, baseUrl, discoverModels, localDetected]);
+	}, [apiKey, baseUrl, discoverModels, localImport]);
 	const save = useMutation({
 		mutationFn: () =>
 			api.saveLlmSettings({
 				baseUrl: baseUrl.trim() || undefined,
 				apiKey: apiKey.trim(),
 				defaultModel: defaultModel.trim(),
+				// 导入的密钥不经过渲染端：保存时把引用交给服务端解析。
+				...(localImport && !apiKey.trim() ? { localKeyRef: localImport.ref } : {}),
 			}),
 		onSuccess: async (result) => {
 			await qc.invalidateQueries({ queryKey: ["settings"] });
@@ -815,7 +791,7 @@ function AiModelStep({ onContinue }: { onContinue: () => void | Promise<void> })
 			setError("请填写默认模型");
 			return;
 		}
-		if (!apiKey.trim()) {
+		if (!apiKey.trim() && !localImport) {
 			setError("请填写 API Key，或先跳过稍后在设置中配置");
 			return;
 		}
@@ -829,19 +805,23 @@ function AiModelStep({ onContinue }: { onContinue: () => void | Promise<void> })
 				<p className="text-xs text-ink-3">
 					请先完成 AI 模型配置，然后再正式进入邮箱。也可以先跳过，稍后在设置中配置。
 				</p>
-				{localDetected ? (
-					<p className="mt-2 text-xs leading-5 text-ink-3">
-						检测到本地 AI 网关（127.0.0.1:8989），已验证可用并自动填入配置。
-					</p>
-				) : null}
 			</div>
 			<form onSubmit={submit} className="space-y-3">
+				{!scanDismissed ? (
+					<LocalConfigImport
+						autoStart
+						selectedId={localImport?.ref ?? null}
+						onPick={applyImport}
+						onDismiss={() => setScanDismissed(true)}
+					/>
+				) : null}
 				<Field label="Base URL（可选）">
 					<Input
 						value={baseUrl}
 						onChange={(event) => {
 							setModels([]);
 							discover.reset();
+							setLocalImport(null);
 							setBaseUrl(event.target.value);
 						}}
 						placeholder="https://api.openai.com/v1"
@@ -855,9 +835,10 @@ function AiModelStep({ onContinue }: { onContinue: () => void | Promise<void> })
 						onChange={(event) => {
 							setModels([]);
 							discover.reset();
+							setLocalImport(null);
 							setApiKey(event.target.value);
 						}}
-						placeholder="sk-..."
+						placeholder={localImport ? "留空使用导入的密钥" : "sk-..."}
 						autoComplete="off"
 					/>
 				</Field>
@@ -871,7 +852,7 @@ function AiModelStep({ onContinue }: { onContinue: () => void | Promise<void> })
 						</label>
 						<button
 							type="button"
-							onClick={discoverModels}
+							onClick={() => discoverModels()}
 							disabled={!apiKey.trim() || discover.isPending}
 							className="min-h-8 text-meta font-medium text-coral hover:text-coral-2 disabled:text-ink-4"
 						>

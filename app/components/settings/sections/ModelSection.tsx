@@ -24,8 +24,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { Button } from "~/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import {
 	Select,
@@ -43,11 +52,13 @@ import {
 	useSaveLlmSettings,
 } from "~/queries/llmSettings";
 import { ModelPicker } from "~/components/llm/ModelPicker";
+import { LocalConfigImport } from "~/components/llm/LocalConfigImport";
 import type {
 	DiscoveredLlmModel,
 	LlmSettings,
 	LlmStatus,
 	LlmStatusError,
+	ScannedLocalEndpoint,
 } from "~/services/api";
 import type { LlmReasoningEffort } from "../../../../shared/wemail/settings";
 import { SettingsSectionTitle } from "../SettingsSectionTitle";
@@ -83,6 +94,10 @@ export function ModelSection() {
 	const [dirty, setDirty] = useState(false);
 	const [models, setModels] = useState<DiscoveredLlmModel[]>([]);
 	const autoDiscoveredRef = useRef<string | null>(null);
+	// 本机导入：密钥不走渲染端，只持有服务端可解析的引用。
+	const [importDialogOpen, setImportDialogOpen] = useState(false);
+	const [pendingImport, setPendingImport] = useState<ScannedLocalEndpoint | null>(null);
+	const [localImport, setLocalImport] = useState<{ ref: string; source: string; preview: string } | null>(null);
 	useEffect(() => {
 		if (!settings) return;
 		setDraft({
@@ -97,28 +112,50 @@ export function ModelSection() {
 		setDirty(false);
 	}, [settings]);
 
-	const discoverModels = useCallback((input?: { baseUrl?: string; apiKey?: string }) => {
+	const discoverModels = useCallback((input?: { baseUrl?: string; apiKey?: string; localKeyRef?: string; preferFirst?: boolean }) => {
+		const typedKey = input?.apiKey ?? draft.apiKey.trim();
 		runDiscovery(
 			{
 				provider: settings?.provider,
 				baseUrl: input?.baseUrl ?? (draft.baseUrl.trim() || undefined),
-				...(input?.apiKey ?? draft.apiKey.trim()
-					? { apiKey: input?.apiKey ?? draft.apiKey.trim() }
-					: {}),
+				...(typedKey ? { apiKey: typedKey } : {}),
+				...(input?.localKeyRef && !typedKey ? { localKeyRef: input.localKeyRef } : {}),
 			},
 			{
 				onSuccess: (result) => {
 					setModels(result.models);
-					setDraft((previous) =>
-						!previous.defaultModel && result.models.length === 1
+					setDraft((previous) => {
+						if (input?.preferFirst && result.models.length > 0) {
+							return { ...previous, defaultModel: result.models[0]!.id };
+						}
+						return !previous.defaultModel && result.models.length === 1
 							? { ...previous, defaultModel: result.models[0]!.id }
-							: previous,
-					);
+							: previous;
+					});
 				},
 				onError: () => setModels([]),
 			},
 		);
 	}, [draft.apiKey, draft.baseUrl, runDiscovery, settings?.provider]);
+
+	/**
+	 * 应用一个从本机扫描选中的端点：预填 URL 并用 localKeyRef 触发发现；
+	 * 密钥不进入渲染端，保存时同样以引用交给服务端解析。
+	 */
+	const applyImport = (endpoint: ScannedLocalEndpoint) => {
+		setLocalImport({
+			ref: endpoint.id,
+			source: endpoint.sources[0] ?? "本机配置",
+			preview: endpoint.keyPreview,
+		});
+		setPendingImport(null);
+		setImportDialogOpen(false);
+		setModels([]);
+		discoverMut.reset();
+		setDraft((previous) => ({ ...previous, baseUrl: endpoint.baseUrl }));
+		setDirty(true);
+		discoverModels({ baseUrl: endpoint.baseUrl, localKeyRef: endpoint.id, preferFirst: true });
+	};
 
 	useEffect(() => {
 		if (!settings?.hasApiKey) {
@@ -160,6 +197,8 @@ export function ModelSection() {
 			agentModel: draft.agentModel.trim() || undefined,
 			reasoningEffort: draft.reasoningEffort,
 			...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
+			// 导入的密钥不经过渲染端：保存时把引用交给服务端解析。
+			...(localImport && !draft.apiKey.trim() ? { localKeyRef: localImport.ref } : {}),
 		};
 		saveMut.mutate(payload, {
 			onSuccess: (result) => {
@@ -190,13 +229,60 @@ export function ModelSection() {
 
 	return (
 		<div className="space-y-5">
-			<div>
-				<SettingsSectionTitle className="mb-1">AI 模型</SettingsSectionTitle>
-				<p className="text-xs text-ink-3">
-					填写端点和密钥后会自动探测 OpenAI 兼容 / Anthropic 协议；已有密钥会自动复用，无需重复填写。
-					摘要、草稿、Agent 会按下方对应字段路由模型。
-				</p>
+			<div className="flex items-start justify-between gap-3">
+				<div className="min-w-0">
+					<SettingsSectionTitle className="mb-1">AI 模型</SettingsSectionTitle>
+					<p className="text-xs text-ink-3">
+						填写端点和密钥后会自动探测 OpenAI 兼容 / Anthropic 协议；已有密钥会自动复用，无需重复填写。
+						摘要、草稿、Agent 会按下方对应字段路由模型。
+					</p>
+				</div>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="shrink-0"
+					onClick={() => {
+						setPendingImport(null);
+						setImportDialogOpen(true);
+					}}
+				>
+					<DownloadSimpleIcon size={13} />
+					从本机导入
+				</Button>
 			</div>
+
+			<Dialog open={importDialogOpen} onOpenChange={(open) => {
+				setImportDialogOpen(open);
+				if (!open) setPendingImport(null);
+			}}>
+				<DialogContent className="max-w-xl">
+					<DialogHeader>
+						<DialogTitle>从本机 AI 工具导入</DialogTitle>
+						<DialogDescription>
+							检测本机已有的 CLI / 编码工具配置，选择一个端点导入。导入后仍需点保存生效。
+						</DialogDescription>
+					</DialogHeader>
+					<LocalConfigImport
+						autoStart
+						selectedId={pendingImport?.id ?? null}
+						onPick={setPendingImport}
+					/>
+					<DialogFooter>
+						<Button type="button" variant="outline" size="sm" onClick={() => setImportDialogOpen(false)}>
+							取消
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							disabled={!pendingImport}
+							onClick={() => pendingImport && applyImport(pendingImport)}
+						>
+							导入
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 
 			<StatusPill
 				configured={configured}
@@ -213,6 +299,8 @@ export function ModelSection() {
 				discoverMut={discoverMut}
 				discoverModels={discoverModels}
 				discoveryStatus={discoveryStatus}
+				localImport={localImport}
+				onManualEdit={() => setLocalImport(null)}
 			/>
 			<div className="flex items-center justify-end gap-2">
 				{dirty ? <span className="text-xs text-ink-3">尚未保存</span> : null}
@@ -299,6 +387,8 @@ function CustomModelFields({
 	discoverMut,
 	discoverModels,
 	discoveryStatus,
+	localImport,
+	onManualEdit,
 }: {
 	draft: DraftSettings;
 	setField: <K extends keyof DraftSettings>(key: K, value: DraftSettings[K]) => void;
@@ -306,8 +396,10 @@ function CustomModelFields({
 	models: DiscoveredLlmModel[];
 	setModels: (next: DiscoveredLlmModel[]) => void;
 	discoverMut: ReturnType<typeof useDiscoverLlmModels>;
-	discoverModels: (input?: { baseUrl?: string; apiKey?: string }) => void;
+	discoverModels: (input?: { baseUrl?: string; apiKey?: string; localKeyRef?: string; preferFirst?: boolean }) => void;
 	discoveryStatus: "idle" | "loading" | "success" | "error";
+	localImport: { ref: string; source: string; preview: string } | null;
+	onManualEdit: () => void;
 }) {
 	return (
 		<>
@@ -325,6 +417,7 @@ function CustomModelFields({
 						onChange={(e) => {
 							setModels([]);
 							discoverMut.reset();
+							onManualEdit();
 							setField("baseUrl", e.target.value);
 						}}
 						onBlur={() => {
@@ -345,7 +438,11 @@ function CustomModelFields({
 						>
 							API Key
 						</label>
-						{hasKey ? (
+						{localImport ? (
+							<span className="text-xs px-2 py-0.5 rounded-full border border-green/40 bg-green/10 text-green">
+								已从 {localImport.source} 导入 · {localImport.preview}
+							</span>
+						) : hasKey ? (
 							<span className="text-xs uppercase tracking-wider text-green px-2 py-0.5 rounded-full border border-green/40 bg-green/10">
 								已加密保存
 							</span>
@@ -359,9 +456,14 @@ function CustomModelFields({
 						onChange={(e) => {
 							setModels([]);
 							discoverMut.reset();
+							onManualEdit();
 							setField("apiKey", e.target.value);
 						}}
-						placeholder={hasKey ? "保留现有密钥（输入新值以替换）" : "sk-..."}
+						placeholder={hasKey
+							? "保留现有密钥（输入新值以替换）"
+							: localImport
+								? "留空使用导入的密钥"
+								: "sk-..."}
 					/>
 					<p className="text-xs text-ink-3 mt-1">
 						{hasKey

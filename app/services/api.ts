@@ -1004,6 +1004,13 @@ export interface SaveLlmSettingsInput {
 	provider?: "openai" | "anthropic";
 	baseUrl?: string;
 	apiKey?: string;
+	/**
+	 * Reference to a key captured by a local AI-tool config scan
+	 * (POST /api/settings/llm/scan-local-configs). The raw key stays
+	 * server-side; this id lets the save resolve it without the key ever
+	 * crossing the renderer.
+	 */
+	localKeyRef?: string;
 	defaultModel: string;
 	summaryModel?: string;
 	draftModel?: string;
@@ -1020,6 +1027,7 @@ export interface DiscoverLlmModelsInput {
 	provider?: "openai" | "anthropic";
 	baseUrl?: string;
 	apiKey?: string;
+	localKeyRef?: string;
 }
 
 export interface DiscoverLlmModelsResponse {
@@ -1035,6 +1043,28 @@ export interface DetectLocalGatewayResult {
 	requiresAuth?: boolean;
 	models?: DiscoveredLlmModel[];
 	provider?: "openai" | "anthropic";
+}
+
+export interface ScannedLocalTool {
+	tool: string;
+	path: string;
+	status: "found" | "missing" | "keyless";
+}
+
+export interface ScannedLocalEndpoint {
+	id: string;
+	baseUrl: string;
+	sources: string[];
+	hasKey: boolean;
+	keyPreview: string;
+	protocols: string[];
+	recommended?: boolean;
+}
+
+export interface ScanLocalConfigsResult {
+	ok: true;
+	tools: ScannedLocalTool[];
+	endpoints: ScannedLocalEndpoint[];
 }
 
 export interface WemailAddress {
@@ -1786,6 +1816,8 @@ const api = {
 		post<DiscoverLlmModelsResponse>("/api/settings/llm/discover-models", input),
 	detectLocalLlmGateway: () =>
 		post<DetectLocalGatewayResult>("/api/settings/llm/detect-local"),
+	scanLocalConfigs: () =>
+		post<ScanLocalConfigsResult>("/api/settings/llm/scan-local-configs"),
 	getMcpState: () =>
 		get<{ ok: true; state: WemailMcpManagementState }>("/api/mcp/state"),
 	configureMcp: (input: WemailMcpSettingsInput) =>

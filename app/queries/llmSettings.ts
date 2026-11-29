@@ -40,6 +40,12 @@ export function useDiscoverLlmModels() {
 	});
 }
 
+export function useScanLocalConfigs() {
+	return useMutation({
+		mutationFn: () => api.scanLocalConfigs(),
+	});
+}
+
 export function useLlmStatus() {
 	return useQuery<LlmStatus>({
 		queryKey: STATUS_KEY,
