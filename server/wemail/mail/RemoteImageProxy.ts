@@ -208,6 +208,15 @@ export class RemoteImageProxy {
     // rejected as raw URLs before DNS, and the blocklist still applies to
     // mixed resolutions).
     if (!trusted && !isIP(hostname) && this.allowFakeIpResolutions && addresses.every((address) => isFakeIpAddress(address))) {
+      // Consistency guard: a real TUN proxy answers fake-IP on EVERY lookup.
+      // If a fresh resolution now yields real addresses, DNS is being
+      // manipulated (rebinding / split-horizon drift) — apply the strict
+      // blocklist to the fresh answer instead of trusting the earlier
+      // fake-IP verdict, since the fetch reconnects by hostname.
+      const recheck = await abortableResolve(this.resolveHostname(hostname), signal).catch(() => [] as string[]);
+      if (recheck.length > 0 && recheck.some((address) => !isFakeIpAddress(address) && isBlockedAddress(address))) {
+        throw new RemoteImageError("REMOTE_IMAGE_ADDRESS_BLOCKED", 403, "远程图片地址不允许访问");
+      }
       return { addresses, fakeIp: true };
     }
     if (!trusted && addresses.some(isBlockedAddress)) {
