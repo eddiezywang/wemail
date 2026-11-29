@@ -13,6 +13,7 @@ import { ComposeSection } from "./ComposeSection";
 import { NotificationsSection } from "./NotificationsSection";
 import { PreferencesSection } from "./PreferencesSection";
 import { StorageSection } from "./StorageSection";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 import api, { type LoggingDiagnostics } from "~/services/api";
 import {
 	AI_WORKER_CONCURRENCY_DEFAULT,
@@ -72,7 +73,7 @@ export function AdvancedSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-title font-semibold text-ink">高级设置</h2>
+				<SettingsSectionTitle className="mb-1">高级设置</SettingsSectionTitle>
 				<p className="text-xs text-ink-3">
 					用于管理常规偏好、本地数据与排查问题。
 				</p>

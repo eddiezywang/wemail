@@ -39,6 +39,7 @@ import {
 	useIntegrationStatus,
 } from "~/queries/integrationStatus";
 import api from "~/services/api";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 
 const BOT_ENTRIES: Array<{ id: IntegrationConnectionId; label: string; short: string }> = [
 	{ id: "feishu", label: "飞书", short: "FS" },
@@ -71,7 +72,7 @@ export function ConnectionsSection({
 		>
 			<header className="shrink-0">
 				<div className="flex items-baseline gap-3">
-					<h2 className="text-title font-semibold text-ink">连接</h2>
+					<SettingsSectionTitle>连接</SettingsSectionTitle>
 					<p className="truncate text-xs text-ink-4">机器人、主人与消息链路集中管理</p>
 				</div>
 			</header>

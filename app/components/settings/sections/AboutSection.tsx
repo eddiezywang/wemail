@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { SECURITY_FAILURE_MESSAGE } from "~/components/updates/DesktopUpdateCenter";
 import { useDesktopUpdate } from "~/hooks/useDesktopUpdate";
 import type { DesktopAppInfo } from "~/services/api";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 
 function formatLastChecked(value: string | null) {
 	if (!value) return null;
@@ -95,7 +96,7 @@ export function AboutSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-title font-semibold text-ink">关于 WeMail</h2>
+				<SettingsSectionTitle className="mb-1">关于 WeMail</SettingsSectionTitle>
 				<p className="text-xs text-ink-3">产品版本、软件更新与开源许可。</p>
 			</div>
 			<div className="flex items-center gap-4 rounded-xl border border-edge bg-paper-2 p-5">
