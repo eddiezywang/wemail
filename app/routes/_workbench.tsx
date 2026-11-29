@@ -73,6 +73,7 @@ import EmptyState from "~/components/wemail/EmptyState";
 import { MailItem, type MailItemTag } from "~/components/wemail/MailItem";
 import { RollingNumber } from "~/components/wemail/RollingNumber";
 import { InboxZeroMoment } from "~/components/wemail/InboxZeroMoment";
+import { FaviconAvatar } from "~/components/wemail/FaviconAvatar";
 import { useMailMode } from "~/hooks/useMailMode";
 import SenderAvatar from "~/components/wemail/SenderAvatar";
 import { useSenderNameCache } from "~/hooks/useSenderNameCache";
@@ -514,7 +515,7 @@ function HomeGreeting({ accountName, zones, syncing, otherFolders = [], internal
 {internal ? null : (
 							<span className="mr-1.5 inline-flex -space-x-1.5 translate-y-1 items-center align-middle">
 								{z.senders.map((s, j) => (
-									<SenderAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
+									<FaviconAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
 								))}
 							</span>
 							)}
