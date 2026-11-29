@@ -13,7 +13,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import RecipientDetails from "~/components/email-panel/RecipientDetails";
-import SenderAvatar from "~/components/wemail/SenderAvatar";
+import SenderAvatar, { useSenderLabel } from "~/components/wemail/SenderAvatar";
 import { useEffect } from "react";
 import { useSenderNameCache } from "~/hooks/useSenderNameCache";
 import {
@@ -47,12 +47,6 @@ interface MessageSenderBarProps extends MessageSenderBarActions {
 	mailboxEmail?: string;
 }
 
-function senderDisplayName(sender: string): string {
-	const name = sender.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim();
-	if (name) return name;
-	return sender.split("@")[0]?.trim() || sender;
-}
-
 export default function MessageSenderBar({
 	email,
 	mailboxEmail,
@@ -65,7 +59,7 @@ export default function MessageSenderBar({
 	onViewSource,
 	onViewAiText,
 }: MessageSenderBarProps) {
-	const displayName = senderDisplayName(email.sender);
+	const displayName = useSenderLabel(email.sender);
 	const rememberSenderName = useSenderNameCache((s) => s.remember);
 	// The detail fetch resolves the full display name; teach the list so its
 	// avatars/labels upgrade (Fog-like progressive enrichment).

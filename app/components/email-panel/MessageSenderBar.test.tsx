@@ -53,7 +53,7 @@ describe("MessageSenderBar", () => {
 		);
 	});
 
-	it("derives a useful avatar initial for address-only senders", () => {
+	it("degrades address-only senders to a readable domain label", () => {
 		render(
 			<TooltipProvider delayDuration={0}>
 				<MessageSenderBar
@@ -62,6 +62,9 @@ describe("MessageSenderBar", () => {
 			</TooltipProvider>,
 		);
 
-		expect(screen.getByLabelText("发件人信息")).toHaveTextContent("A");
+		const bar = screen.getByLabelText("发件人信息");
+		expect(bar).toHaveTextContent("example.com");
+		// remember-effect teaches the domain label; the avatar letter follows it (E = example.com)
+		expect(screen.getByTestId("sender-avatar")).toHaveTextContent("E");
 	});
 });
