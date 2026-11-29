@@ -381,7 +381,7 @@ body {
 	margin: 0;
 	word-wrap: break-word;
 	overflow-wrap: break-word;
-	${autoSize ? "max-width: 72ch; margin-inline: auto; overflow: hidden;" : ""}
+	${autoSize ? "overflow: hidden;" : ""}
 }
 ${dark ? `[data-wemail-mail-root] { filter: invert(1) hue-rotate(180deg); }
 [data-wemail-mail-root] img,

@@ -7,7 +7,7 @@ describe("AppTitlebar", () => {
 		delete window.wemailDesktop;
 	});
 
-	it("shows a quiet WeMail wordmark with a small inline brand mark and no brand image", async () => {
+	it("shows a quiet titlebar without a brand mark or wordmark text", async () => {
 		window.wemailDesktop = {
 			platform: "win32",
 			window: {
@@ -22,10 +22,10 @@ describe("AppTitlebar", () => {
 		render(<AppTitlebar />);
 
 		const titlebar = await screen.findByTestId("app-titlebar");
+		// Wordmark text (OpenSI Serif) stays; the brand tile stays gone.
 		expect(titlebar).toHaveTextContent("WeMail");
 		expect(titlebar.querySelector("img")).toBeNull();
-		// A small inline brand mark (SVG) sits next to the wordmark.
-		expect(titlebar.querySelector("svg")).not.toBeNull();
+		expect(titlebar.querySelector("svg[aria-label='WeMail']")).toBeNull();
 	});
 
 	it("offers minimize-to-tray and exit choices when close behavior is tray", async () => {

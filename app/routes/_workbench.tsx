@@ -15,6 +15,7 @@
 
 import { hasPendingMailReceiptTrace, recordMailReceiptPaint } from "~/lib/mailReceiptTrace";
 import { useAccountSignaturePreference } from "~/hooks/useAccountSignaturePreferences";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/PaperPlaneTilt";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { ArchiveIcon } from "@phosphor-icons/react/Archive";
 import { ArticleIcon } from "@phosphor-icons/react/Article";
@@ -70,7 +71,10 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import EmptyState from "~/components/wemail/EmptyState";
 import { MailItem, type MailItemTag } from "~/components/wemail/MailItem";
-import MailContextMenu from "~/components/wemail/MailContextMenu";
+import { RollingNumber } from "~/components/wemail/RollingNumber";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
+import { useSenderNameCache } from "~/hooks/useSenderNameCache";
+import MailContextMenu, { type MailMenuAnchor } from "~/components/wemail/MailContextMenu";
 import MailFilterPopover, { MailFilterChips } from "~/components/wemail/MailFilterPopover";
 import { useUIStore } from "~/hooks/useUIStore";
 import { usePerformanceWatchdog } from "~/hooks/usePerformanceWatchdog";
@@ -79,7 +83,7 @@ import { parseSearchQuery } from "~/lib/search-parser";
 import { useEditionFeatures } from "~/hooks/useEditionFeatures";
 import { mailCategoryLabel } from "~/lib/mail-categories";
 import { getSnippetText } from "~/lib/utils";
-import { getUserFacingError } from "~/lib/user-facing-error";
+import { getUserFacingError, isCredentialError } from "~/lib/user-facing-error";
 import { markAllMailRead } from "~/lib/markAllMailRead";
 import { folderRole } from "~/lib/folderRole";
 import { useCurrentAccount } from "~/queries/currentAccount";
@@ -90,6 +94,9 @@ import { useFolders } from "~/queries/folders";
 import { useListCategories, type ListCategory } from "~/queries/listCategories";
 import api from "~/services/api";
 import { ApiError } from "~/services/api";
+import { SendStatusCapsule } from "~/components/compose/SendStatusCapsule";
+import { AccountSwitchCard } from "~/components/sidebar/AccountSwitchCard";
+import { useAccountTransition } from "~/hooks/useAccountTransition";
 import {
 	dispatchMailAuthRequired,
 	isMailCredentialInvalidBody,
@@ -237,6 +244,7 @@ function WorkspaceOverlays() {
 	const isCommandPaletteOpen = useUIStore((state) => state.isCommandPaletteOpen);
 	const location = useLocation();
 	const styleManagerOpen = new URLSearchParams(location.search).get("compose") === "styles";
+	useAccountTransition();
 
 	useEffect(() => {
 		if (isSettingsOpen) return;
@@ -249,6 +257,8 @@ function WorkspaceOverlays() {
 			<Suspense fallback={null}>
 				{isComposing ? <ComposePanel /> : null}
 				{isComposeModalOpen ? <ComposeEmail /> : null}
+				<SendStatusCapsule />
+				<AccountSwitchCard />
 				{styleManagerOpen ? <ComposeStyleManagerDialog /> : null}
 			</Suspense>
 			<Suspense fallback={isSettingsOpen ? (
@@ -378,6 +388,16 @@ function FolderEmptyState({
 	);
 }
 
+function senderDisplayNameCached(email: Email, names: Record<string, string>): string {
+	const angled = email.sender.match(/<([^>]+)>/)?.[1]?.trim().toLowerCase();
+	if (angled && names[angled]) return names[angled];
+	if (email.sender.includes("@")) {
+		const bare = email.sender.trim().toLowerCase();
+		if (names[bare]) return names[bare];
+	}
+	return senderLabel(email);
+}
+
 function senderLabel(email: Email): string {
 	if (email.sender) {
 		const match = email.sender.match(/^(.+?)\s*</);
@@ -438,11 +458,13 @@ function bucketEmailsByDate(emails: Email[]): DateBucket[] {
 
 type VirtualMailRow =
 	| { kind: "header"; key: string; bucketKey: string; label: string; count: number; top: number; height: number; collapsed: boolean }
+	| { kind: "greeting"; key: string; top: number; height: number; zones: ZoneSummary[] }
 	| { kind: "mail"; key: string; email: Email; top: number; height: number };
 
 const DATE_HEADER_HEIGHT = 44;
 const MAIL_ROW_COMPACT_HEIGHT = 48;
 const MAIL_ROW_EXPANDED_HEIGHT = 64;
+const GREETING_ROW_HEIGHT = 84;
 
 /** Search scope presets surfaced in the list-toolbar search box. */
 const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof MagnifyingGlassIcon }> = [
@@ -452,20 +474,146 @@ const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof Magnifyi
 	{ value: "address", label: "联系人", icon: UserIcon },
 ];
 
+/**
+ * reference-style home greeting: time-of-day salutation + per-zone counts whose
+ * numbers are preceded by up to three stacked sender avatar badges.
+ */
+function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean }) {
+	const hour = new Date().getHours();
+	const greet = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
+	const active = zones.filter((z) => z.count > 0);
+	return (
+		<div className="pt-3">
+			<p className="text-title font-semibold text-ink">
+				{greet}{accountName ? `，${accountName}` : ""}。
+				{syncing ? (
+					<span className="ml-2 inline-flex items-center gap-1 text-ui font-normal text-ink-3" data-testid="home-syncing">
+						<PaperPlaneTiltIcon size={13} weight="fill" className="wm-plane-float" />
+						正在同步邮件…
+					</span>
+				) : null}
+			</p>
+			{active.length === 0 ? (
+				<p className="mt-1 text-ui text-ink-3" data-testid="home-inbox-zero">
+					全部处理完了，今天很清净。
+				</p>
+			) : (
+			<p className="mt-1 flex flex-wrap items-center text-ui text-ink-2">
+				你有
+				{active.map((z, i) => (
+					<span key={z.key} className="inline-flex items-center">
+						{i > 0 ? <span className="mx-1 text-ink-3">和</span> : null}
+						<span className="inline-flex items-center">
+							<span className="mr-1.5 inline-flex -space-x-1.5 translate-y-[3px] items-center align-middle">
+								{z.senders.map((s, j) => (
+									<SenderAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
+								))}
+							</span>
+							<span className="font-medium text-ink">
+								<RollingNumber value={z.count} />
+							</span>
+							<span className="mx-0.5">{z.unit}</span>
+						</span>
+					</span>
+				))}
+				。
+			</p>
+			)}
+		</div>
+	);
+}
+
 function mailRowHeight(detailOpen: boolean): number {
 	// The list density follows the detail column as a whole, not the selected
 	// row, so opening a message never makes the neighboring rows jump.
 	return detailOpen ? MAIL_ROW_EXPANDED_HEIGHT : MAIL_ROW_COMPACT_HEIGHT;
 }
 
-function layoutVirtualMailRows(
+// ---------- reference-style home zones (来信 / 待读 / 通知) ----------
+
+// ponytail: client-side heuristic (bare-address / notification-ish senders →
+// notifications; person-like display names → letters; the rest → reading).
+// Backend mail_system_categories membership is a server follow-up.
+const NOTIFICATION_SENDER_RE = /no[-_. ]?reply|donotreply|notifi|noreply|alert|daemon|postmaster|mailer|security|verify|account[-_ ]?notice|billing|invoice|receipt|remind|calendar|cron|system/i;
+const NEWSLETTER_HINT_RE = /周刊| newsletter|digest|weekly|monthly|daily|blog|订阅|insight|changelog|release|roundup|report|updates|news/i;
+
+type HomeZone = "letters" | "reading" | "notifications";
+const HOME_ZONES: Array<{ key: HomeZone; label: string; unit: string }> = [
+	{ key: "letters", label: "来信", unit: "封来信" },
+	{ key: "reading", label: "待读", unit: "篇待读" },
+	{ key: "notifications", label: "通知", unit: "条通知" },
+];
+
+interface ZoneSummary {
+	key: HomeZone;
+	label: string;
+	unit: string;
+	count: number;
+	senders: string[];
+}
+
+function classifyInboxZone(email: Email): HomeZone {
+	const raw = (email.sender ?? "").trim();
+	const bare = /^\S+@\S+\.\S+$/.test(raw.replace(/^".*"\s*/, "")) && !/^"/.test(raw) && !raw.includes(" <");
+	if (bare || NOTIFICATION_SENDER_RE.test(raw)) return "notifications";
+	if (NEWSLETTER_HINT_RE.test(raw) || NEWSLETTER_HINT_RE.test(email.subject ?? "")) return "reading";
+	return "letters";
+}
+
+function zoneIncludes(email: Email): boolean {
+	// 对标 semantics: handled notifications leave Home. Read notifications no
+	// longer count — they stay reachable via All Mail.
+	if (classifyInboxZone(email) === "notifications" && email.read !== false) return false;
+	return true;
+}
+
+function summarizeZones(emails: Email[]): ZoneSummary[] {
+	const acc = new Map<HomeZone, ZoneSummary>();
+	for (const zone of HOME_ZONES) {
+		acc.set(zone.key, { ...zone, count: 0, senders: [] });
+	}
+	for (const email of emails) {
+		if (!zoneIncludes(email)) continue;
+		const zone = acc.get(classifyInboxZone(email));
+		if (!zone) continue;
+		zone.count += 1;
+		if (zone.senders.length < 3) zone.senders.push(email.sender ?? "");
+	}
+	return HOME_ZONES.map((z) => acc.get(z.key)!);
+}
+
+function bucketEmailsByZone(emails: Email[]): DateBucket[] {
+	const buckets = new Map<HomeZone, DateBucket>();
+	for (const zone of HOME_ZONES) {
+		buckets.set(zone.key, { key: `zone:${zone.key}`, label: zone.label, emails: [] });
+	}
+	for (const email of emails) {
+		if (!zoneIncludes(email)) continue;
+		buckets.get(classifyInboxZone(email))!.emails.push(email);
+	}
+	return HOME_ZONES.map((z) => buckets.get(z.key)!).filter((b) => b.emails.length > 0);
+}
+
+export function layoutVirtualMailRows(
 	emails: Email[],
 	collapsedBuckets: ReadonlySet<string>,
 	detailOpen: boolean,
+	opts?: { grouping?: "date" | "zone"; greeting?: boolean },
 ) {
 	const rows: VirtualMailRow[] = [];
 	let top = 0;
-	for (const bucket of bucketEmailsByDate(emails)) {
+	if (opts?.greeting) {
+		rows.push({
+			kind: "greeting",
+			key: "home-greeting",
+			top,
+			height: GREETING_ROW_HEIGHT,
+			zones: summarizeZones(emails),
+		});
+		top += GREETING_ROW_HEIGHT;
+	}
+	const buckets = opts?.grouping === "zone" ? bucketEmailsByZone(emails) : bucketEmailsByDate(emails);
+	for (const bucket of buckets) {
 		rows.push({
 			kind: "header",
 			key: `header:${bucket.key}`,
@@ -478,6 +626,34 @@ function layoutVirtualMailRows(
 		});
 		top += DATE_HEADER_HEIGHT;
 		if (collapsedBuckets.has(bucket.key)) continue;
+		// 对标 Reading 按月归档（分析文档 5.B-14）：待读区跨月时插入月份子头，
+		// 单月不加噪；折叠键带月份后缀，与现有 collapse 机制共用。
+		if (opts?.grouping === "zone" && bucket.key === "zone:reading") {
+			const months = bucketEmailsByDate(bucket.emails);
+			if (months.length > 1) {
+				for (const month of months) {
+					const monthKey = `${bucket.key}:${month.key}`;
+					rows.push({
+						kind: "header",
+						key: `header:${monthKey}`,
+						bucketKey: monthKey,
+						label: month.label,
+						count: month.emails.length,
+						top,
+						height: DATE_HEADER_HEIGHT,
+						collapsed: collapsedBuckets.has(monthKey),
+					});
+					top += DATE_HEADER_HEIGHT;
+					if (collapsedBuckets.has(monthKey)) continue;
+					for (const email of month.emails) {
+						const height = mailRowHeight(detailOpen);
+						rows.push({ kind: "mail", key: email.id, email, top, height });
+						top += height;
+					}
+				}
+				continue;
+			}
+		}
 		for (const email of bucket.emails) {
 			const height = mailRowHeight(detailOpen);
 			rows.push({
@@ -538,6 +714,7 @@ export function MessageListView({
 	const selectedEmailId = useUIStore((state) => state.selectedEmailId);
 	const selectEmail = useUIStore((state) => state.selectEmail);
 	const closePanel = useUIStore((state) => state.closePanel);
+	const senderNames = useSenderNameCache((s) => s.names);
 	const startCompose = useUIStore((state) => state.startCompose);
 	const toggleAgentPanel = useUIStore((state) => state.toggleAgentPanel);
 	const isAgentPanelOpen = useUIStore((state) => state.isAgentPanelOpen);
@@ -648,8 +825,8 @@ export function MessageListView({
 	// Unified search: keyword runs through the URL `?q=` path
 	// (useEmails / useSearchEmails upstream); we always fire the semantic
 	// endpoint in parallel for non-empty queries and merge any
-	// semantic-only matches into the rendered list. Either side failing
-	// silently degrades to the other so search never appears broken.
+	// semantic-only matches into the rendered list. An unavailable semantic
+	// service must not break keyword search.
 	const semanticEnabled = urlQuery.length > 0;
 	const semanticQuery = useQuery({
 		queryKey: ["semantic-search", mailboxId, urlQuery],
@@ -796,8 +973,9 @@ export function MessageListView({
 	useEffect(() => { setRefreshQueued(false); }, [mailboxId]);
 	const [contextMenu, setContextMenu] = useState<{
 		email: Email;
-		position: { x: number; y: number };
+		anchor: MailMenuAnchor;
 	} | null>(null);
+	useEffect(() => { setContextMenu(null); }, [mailboxId, folder, location.pathname, location.search]);
 	const toggleStar = useCallback((id: string, next: boolean) => {
 		if (!mailboxId) return;
 		const mutationVersion = (starMutationVersionRef.current.get(id) ?? 0) + 1;
@@ -885,16 +1063,15 @@ export function MessageListView({
 	const emails = useMemo(() => {
 		return mergedEmails;
 	}, [mergedEmails]);
+	const searchPending = semanticEnabled && semanticQuery.isLoading;
 	const emailsRef = useRef(emails);
 	emailsRef.current = emails;
 	const handleContextMenu = useCallback(
-		(id: string, event: React.MouseEvent<HTMLDivElement>) => {
+		(id: string, anchor: MailMenuAnchor) => {
 			const target = emailsRef.current.find((email) => email.id === id);
 			if (!target) return;
-			setContextMenu({
-				email: target,
-				position: { x: event.clientX, y: event.clientY },
-			});
+			setContextMenu((current) => current?.anchor.element === anchor.element && !anchor.point && !current.anchor.point
+				? null : { email: target, anchor });
 		},
 		[],
 	);
@@ -977,6 +1154,7 @@ export function MessageListView({
 	}, [query.isFetchingNextPage, query.data?.emails.length]);
 	const handleListScroll = useCallback(
 		(event: UIEvent<HTMLDivElement>) => {
+			setContextMenu(null);
 			setListViewport({
 				scrollTop: event.currentTarget.scrollTop,
 				height: Math.max(1, event.currentTarget.clientHeight),
@@ -1042,9 +1220,13 @@ export function MessageListView({
 			});
 		});
 	}, [query]);
+	const homeGrouping = folder === Folders.INBOX;
 	const virtualMailLayout = useMemo(
-		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null),
-		[emails, collapsedBuckets, selectedEmailId],
+		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
+			grouping: homeGrouping ? "zone" : "date",
+			greeting: homeGrouping,
+		}),
+		[emails, collapsedBuckets, selectedEmailId, homeGrouping],
 	);
 	const visibleVirtualRows = useMemo(() => {
 		const overscan = 240;
@@ -1188,7 +1370,9 @@ export function MessageListView({
 	}, [closePanel, deleteEmail, mailboxId]);
 	const quickToggleRead = useCallback((id: string, next: boolean) => {
 		if (!mailboxId) return;
-		updateEmail.mutate({ mailboxId, id, data: { read: next } });
+		updateEmail.mutate({ mailboxId, id, data: { read: next } }, {
+			onError: (error) => toast.error(getUserFacingError(error, "已读状态未能保存，请重试。")),
+		});
 	}, [mailboxId, updateEmail]);
 	const quickMarkSpam = useCallback((id: string) => {
 		if (!mailboxId) return;
@@ -1302,7 +1486,8 @@ export function MessageListView({
 		} catch (error) {
 			if (
 				((error instanceof ApiError && isMailCredentialInvalidBody(error.body)) ||
-					(error instanceof Error && error.name === "MAIL_CREDENTIAL_INVALID")) &&
+					(error instanceof Error &&
+						(error.name === "MAIL_CREDENTIAL_INVALID" || isCredentialError(error)))) &&
 				mailboxId
 			) {
 				dispatchMailAuthRequired({
@@ -1592,13 +1777,25 @@ export function MessageListView({
 						</>
 					)}
 				</div>
+				<MailFilterPopover>
+					<Button
+						variant="ghost"
+						size="sm"
+						className="h-10 w-10 shrink-0 rounded-full p-0 text-ink-3 hover:bg-paper-3 hover:text-ink data-[state=open]:bg-paper-3 data-[state=open]:text-ink"
+						aria-label="筛选邮件"
+						data-testid="list-filter"
+					>
+						<FunnelSimpleIcon size={16} />
+						<FilterActiveDot />
+					</Button>
+				</MailFilterPopover>
 				{canUseDigest ? (
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
 								variant="ghost"
 								size="sm"
-								className="h-10 w-10 shrink-0 rounded-full p-0 text-coral-2 transition-colors hover:bg-paper-3 hover:text-coral-strong @max-[380px]/mail-list:hidden"
+								className="relative ml-auto h-10 w-10 shrink-0 rounded-full p-0 text-coral-2 transition-colors hover:bg-paper-3 hover:text-coral-strong @max-[380px]/mail-list:hidden"
 								onClick={openSummaryCenter}
 								aria-label="打开智能中心"
 								title="打开智能中心"
@@ -1609,18 +1806,6 @@ export function MessageListView({
 						<TooltipContent>智能中心</TooltipContent>
 					</Tooltip>
 				) : null}
-				<MailFilterPopover>
-					<Button
-						variant="ghost"
-						size="sm"
-						className="relative ml-auto h-10 w-10 shrink-0 rounded-full p-0 text-ink-3 hover:bg-paper-3 hover:text-ink data-[state=open]:bg-paper-3 data-[state=open]:text-ink"
-						aria-label="筛选邮件"
-						data-testid="list-filter"
-					>
-						<FunnelSimpleIcon size={16} />
-						<FilterActiveDot />
-					</Button>
-				</MailFilterPopover>
 			</div>
 			<MailFilterChips />
 			{(markAllReadParams && !urlQuery) || markAllReadProgress !== null ? <div className="flex min-h-9 shrink-0 items-center gap-3 border-b border-edge-2 px-3">
@@ -1714,17 +1899,19 @@ export function MessageListView({
 				ref={listScrollRef}
 				className="flex-1 min-h-0 overflow-y-auto"
 				data-testid="mail-list-scroll"
+				tabIndex={-1}
 				onScroll={handleListScroll}
 				onWheel={handleListWheel}
 				onPointerDown={handleListPointerDown}
 				onPointerUp={handleListPointerUp}
 			>
-				{query.isLoading && emails.length === 0 ? (
+				{(query.isLoading || searchPending) && emails.length === 0 ? (
 					<MessageListSkeleton />
 				) : query.isError && emails.length === 0 ? (
 					<EmptyState
 						icon={<TrayIcon size={28} />}
-						title="邮件暂时无法加载"
+						title={semanticEnabled ? "邮件搜索暂时无法完成" : "邮件暂时无法加载"}
+						kind="error"
 						description={getUserFacingError(query.error, "请检查网络或邮箱连接后重试。")}
 						actions={[{ label: "重新加载", onClick: () => void query.refetch(), variant: "primary" }]}
 					/>
@@ -1736,7 +1923,16 @@ export function MessageListView({
 						}}
 						data-testid="virtual-mail-list"
 					>
-						{visibleVirtualRows.map((row, rowIndex) => row.kind === "header" ? (
+						{visibleVirtualRows.map((row, rowIndex) => row.kind === "greeting" ? (
+							<div
+								key={row.key}
+								className="absolute left-0 right-0 px-4"
+								style={{ top: row.top, height: row.height }}
+								data-testid="home-greeting"
+							>
+								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} />
+							</div>
+						) : row.kind === "header" ? (
 							<div
 								key={row.key}
 								className="absolute left-0 right-0 flex items-center px-3 text-meta font-semibold tracking-[0.01em] text-ink-3"
@@ -1765,7 +1961,8 @@ export function MessageListView({
 								style={{ top: row.top, height: row.height, animationDelay: rowIndex < firstPaintRows ? `${rowIndex * 40}ms` : undefined }}
 								actionError={starErrors.get(row.email.id)}
 								id={row.email.id}
-								sender={senderLabel(row.email)}
+								sender={senderDisplayNameCached(row.email, senderNames)}
+								senderKey={row.email.sender}
 								subject={row.email.subject}
 								snippet={getSnippetText(row.email.snippet)}
 								date={formatListDate(row.email.date)}
@@ -1779,8 +1976,10 @@ export function MessageListView({
 								onDelete={quickDelete}
 								onToggleRead={quickToggleRead}
 								onContextMenu={handleContextMenu}
+								menuOpen={contextMenu?.email.id === row.email.id}
 								starred={isEmailStarred(row.email)}
 								onToggleStar={toggleStar}
+								snoozedUntil={row.email.snoozedUntil}
 								onClick={handleSelectEmail}
 								highlightTerms={highlightTerms}
 								tags={invoiceStatusTagForList(row.email, allowanceInvoice)}
@@ -1803,9 +2002,9 @@ export function MessageListView({
 								style={{ top: virtualMailLayout.totalHeight }}
 								onClick={() => void query.fetchNextPage?.()}
 							>
-								加载失败，点击重试
+								加载更多失败，点击重试
 							</button>
-						) : !query.hasNextPage ? (
+						) : !query.hasNextPage && !homeGrouping ? (
 							<div
 								className="absolute left-0 right-0 flex items-center justify-center py-4 text-xs text-ink-3"
 								style={{ top: virtualMailLayout.totalHeight }}
@@ -1843,27 +2042,21 @@ export function MessageListView({
 						/>
 				)}
 			</div>
-			<MailContextMenu
-				email={contextMenu?.email ?? null}
-				position={contextMenu?.position ?? null}
+			{contextMenu ? <MailContextMenu
+				key={`${contextMenu.email.id}:${contextMenu.anchor.point?.x ?? "anchor"}:${contextMenu.anchor.point?.y ?? "anchor"}`}
+				email={contextMenu.email}
+				anchor={contextMenu.anchor}
+				fallbackFocus={() => listScrollRef.current?.focus({ preventScroll: true })}
 				accountId={mailboxId}
 				onClose={() => setContextMenu(null)}
 				onReply={() => void openContextCompose("reply")}
 				onReplyAll={() => void openContextCompose("reply-all")}
 				onForward={() => void openContextCompose("forward")}
-				onToggleRead={() => {
-					if (contextMenu) quickToggleRead(contextMenu.email.id, !contextMenu.email.read);
-				}}
-				onArchive={canArchive ? () => {
-					if (contextMenu) quickArchive(contextMenu.email.id);
-				} : undefined}
-				onMarkSpam={() => {
-					if (contextMenu) quickMarkSpam(contextMenu.email.id);
-				}}
-				onDelete={() => {
-					if (contextMenu) quickDelete(contextMenu.email.id);
-				}}
-			/>
+				onToggleRead={() => quickToggleRead(contextMenu.email.id, !contextMenu.email.read)}
+				onArchive={canArchive ? () => quickArchive(contextMenu.email.id) : undefined}
+				onMarkSpam={() => quickMarkSpam(contextMenu.email.id)}
+				onDelete={() => quickDelete(contextMenu.email.id)}
+			/> : null}
 		</div>
 	);
 }

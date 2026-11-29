@@ -22,6 +22,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { FloppyDiskIcon } from "@phosphor-icons/react/FloppyDisk";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { TextAaIcon } from "@phosphor-icons/react/TextAa";
+import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { useParams } from "react-router";
@@ -114,6 +115,7 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 	const attachmentInputRef = useRef<HTMLInputElement | null>(null);
 	const aiPromptRef = useRef<AiPromptBarHandle | null>(null);
 	const [formattingOpen, setFormattingOpen] = useState(false);
+	const [aiOpen, setAiOpen] = useState(false);
 	const [suggestedSendAt, setSuggestedSendAt] = useState<Date | null>(null);
 	const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
 	const [isScheduling, setIsScheduling] = useState(false);
@@ -285,7 +287,7 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 									<span>开始输入或</span>{" "}
 									<button
 										type="button"
-										onClick={() => aiPromptRef.current?.focus()}
+										onClick={() => { setAiOpen(true); queueMicrotask(() => aiPromptRef.current?.focus()); }}
 										className="pointer-events-auto font-medium text-coral underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/30"
 									>
 										使用 AI 写作
@@ -296,6 +298,7 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 					/>
 				</div>
 
+				{aiOpen ? (
 				<AiPromptBar
 					ref={aiPromptRef}
 					accountId={accountId}
@@ -333,6 +336,7 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 						if (patch.suggestedSendAt) setSuggestedSendAt(new Date(patch.suggestedSendAt));
 					}}
 				/>
+				) : null}
 
 				{attachments.length > 0 ? (
 					<div className="border-t border-edge bg-paper px-3 py-2 shrink-0">
@@ -378,6 +382,22 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 							className="h-8 w-8 rounded-full p-0"
 						>
 							<TextAaIcon size={16} />
+						</Button>
+						<Button
+							type="button"
+							variant={aiOpen ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => {
+								setAiOpen((open) => !open);
+								if (!aiOpen) queueMicrotask(() => aiPromptRef.current?.focus());
+							}}
+							disabled={isSending}
+							title={aiOpen ? "收起 AI 写作" : "AI 写作"}
+							aria-label={aiOpen ? "收起 AI 写作" : "AI 写作"}
+							aria-expanded={aiOpen}
+							className="h-8 w-8 rounded-full p-0"
+						>
+							<SparkleIcon size={16} />
 						</Button>
 						<Button
 							type="button"

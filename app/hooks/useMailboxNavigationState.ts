@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const STORAGE_PREFIX = "wemail.mailboxNavigation.expanded";
+const STORAGE_PREFIX = "wemail.mailboxNavigation.expanded.v2";
 
 function storageKey(accountId: string) {
 	return `${STORAGE_PREFIX}.${accountId}`;
@@ -8,7 +8,8 @@ function storageKey(accountId: string) {
 function readExpanded(accountId: string | undefined): boolean {
 	if (!accountId || typeof window === "undefined") return true;
 	try {
-		return window.localStorage.getItem(storageKey(accountId)) !== "false";
+		// reference: the smart-view tree starts collapsed by default.
+		return window.localStorage.getItem(storageKey(accountId)) === "true";
 	} catch {
 		return true;
 	}

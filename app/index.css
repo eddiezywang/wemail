@@ -860,14 +860,14 @@ textarea,
    primitives. We use plain CSS class selectors here so the animation
    names stay tokenised — the primitives just toggle the class. */
 .wm-overlay-enter[data-state="open"] {
-  animation: overlay-enter var(--duration-base, 180ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
+  animation: overlay-enter var(--duration-base, 200ms) var(--ease-ui, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .wm-overlay-enter[data-state="closed"] {
   animation: overlay-exit var(--duration-fast, 120ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .wm-overlay-fade[data-state="open"] {
-  animation: overlay-fade-in var(--duration-base, 180ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
+  animation: overlay-fade-in var(--duration-base, 200ms) var(--ease-ui, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .wm-overlay-fade[data-state="closed"] {
   animation: overlay-fade-out var(--duration-fast, 120ms) var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
@@ -995,4 +995,26 @@ textarea,
 		-8px 0 20px rgba(28, 25, 23, 0.075),
 		0 -2px 7px rgba(28, 25, 23, 0.03),
 		0 1px 2px rgba(28, 25, 23, 0.04);
+}
+
+/* reference-style first-sync paper plane: transform-only float, motion-reduce rests. */
+@keyframes wm-plane-float {
+	0% { transform: translate(0, 0) rotate(-8deg); }
+	50% { transform: translate(10px, -6px) rotate(4deg); }
+	100% { transform: translate(0, 0) rotate(-8deg); }
+}
+.wm-plane-float {
+	animation: wm-plane-float 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	.wm-plane-float {
+		animation: none;
+	}
+}
+
+/* Send capsule phase swap: opacity-only crossfade (the reference client also collapses pill
+   width — skipped, contract animates transform/opacity only). */
+@keyframes wm-capsule-swap {
+	from { opacity: 0; }
+	to { opacity: 1; }
 }

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import EmailPanel from "./EmailPanel";
 import type { Email } from "~/types";
 import type { EmailIntelligenceState } from "shared/wemail/intelligence";
@@ -214,9 +215,14 @@ function makeEmail(overrides: Partial<Email> = {}): Email {
 }
 
 function renderPanel(folderId?: string) {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	});
 	return (
 		<MemoryRouter>
-			<EmailPanel emailId="msg-1" folderId={folderId} />
+			<QueryClientProvider client={client}>
+				<EmailPanel emailId="msg-1" folderId={folderId} />
+			</QueryClientProvider>
 		</MemoryRouter>
 	);
 }

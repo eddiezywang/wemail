@@ -18,7 +18,8 @@ import {
 	splitEmailList,
 } from "~/lib/utils";
 import { buildComposeSpellcheckExemptWords } from "~/lib/spellcheck";
-import { getUserFacingError } from "~/lib/user-facing-error";
+import { getUserFacingError, isCredentialError } from "~/lib/user-facing-error";
+import { MAIL_CREDENTIAL_INVALID, dispatchMailAuthRequired } from "~/lib/mailCredentialEvents";
 import { getComposeError, getComposeSubmitError } from "~/lib/compose-errors";
 import type {
 	WemailDraftInput,
@@ -31,6 +32,7 @@ import { useMailbox } from "~/queries/mailboxes";
 import { useCurrentAccount } from "~/queries/currentAccount";
 import { useUIStore } from "~/hooks/useUIStore";
 import { useImeComposition } from "~/hooks/useImeComposition";
+import { useSendStatusStore } from "~/hooks/useSendStatusStore";
 import { useAccountSignaturePreference } from "~/hooks/useAccountSignaturePreferences";
 import { useAccountDirectoryName } from "~/hooks/useAccountDirectoryName";
 
@@ -555,6 +557,12 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 		}
 	};
 
+	/** Undo-send hold before the draft is handed to the outbox.
+	 *  ponytail: client-side hold only — closing the app inside the window leaves
+	 *  the mail as a saved draft (content preserved); server-side deferred
+	 *  dequeue is the designed upgrade path. */
+	const UNDO_SEND_WINDOW_MS = 5000;
+
 	const handleSend = async (e: FormEvent, onClose: () => void) => {
 		e.preventDefault();
 		// IME safety: if the user is mid-composition (e.g. Pinyin), bail.
@@ -587,23 +595,87 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 		if (sendAttemptRef.current?.snapshot !== snapshot) {
 			sendAttemptRef.current = { snapshot, key: `send:${activeAccountId}:${crypto.randomUUID()}` };
 		}
+		const idempotencyKey = sendAttemptRef.current.key;
+
+		// Persist the draft first so 撤销 (and any later send failure) keeps content.
 		setIsSending(true);
-		toast("正在提交邮件...");
+		let savedDraftId: string | undefined = draftId;
 		try {
-			await sendDraftMutation.mutateAsync({ ...payload, idempotencyKey: sendAttemptRef.current.key });
-			sendAttemptRef.current = undefined;
-			toast.success("邮件已加入发件队列");
-			onClose();
+			const savePayload = buildDraftSaveInput();
+			if (!savePayload) {
+				setError("请至少添加一个收件人。");
+				setIsSending(false);
+				return;
+			}
+			const saveRes = await saveDraftMutation.mutateAsync({ ...savePayload, accountId: activeAccountId });
+			savedDraftId = saveRes.draft.id;
+			rememberSavedDraft(savedDraftId);
 		} catch (err: unknown) {
-			const message = getComposeSubmitError(
-				err,
-				"邮件发送失败，请检查收件人和网络后重试。",
-			);
+			const message = getComposeSubmitError(err, "草稿保存失败，请检查网络后重试。");
 			setError(message);
 			toast.error(message);
-		} finally {
 			setIsSending(false);
+			return;
 		}
+		setIsSending(false);
+		onClose();
+
+		const deliverNow = async (): Promise<boolean> => {
+			try {
+				await sendDraftMutation.mutateAsync({
+					...payload,
+					draftId: savedDraftId,
+					idempotencyKey,
+				});
+				sendAttemptRef.current = undefined;
+				toast.success("邮件已加入发件队列");
+				return true;
+			} catch (err: unknown) {
+				if (activeAccountId && isCredentialError(err)) {
+					// Expired/rejected password mid-session: open the update-password
+					// dialog instead of a dead-end toast. The draft stays in 草稿箱.
+					dispatchMailAuthRequired({
+						accountId: activeAccountId,
+						code: MAIL_CREDENTIAL_INVALID,
+						source: "send",
+					});
+					setError("邮箱密码已过期或已失效，请在弹窗中更新密码。");
+					toast.error("邮箱密码已过期或已失效，请在弹窗中更新密码；邮件已保留为草稿。");
+					return false;
+				}
+				const message = getComposeSubmitError(
+					err,
+					"邮件发送失败，邮件已保留为草稿，可从草稿箱重试。",
+				);
+				setError(message);
+				toast.error(message);
+				return false;
+			}
+		};
+
+		// Undo window: hold the actual enqueue for 5s; 撤销 keeps it as a draft.
+		// Progress renders in the top-center capsule (SendStatusCapsule), not a toast.
+		let cancelled = false;
+		const cancelHold = () => {
+			cancelled = true;
+			sendAttemptRef.current = undefined;
+			useSendStatusStore.getState().close();
+			toast.success("已撤销发送，内容保留在草稿箱");
+		};
+		useSendStatusStore.getState().beginHold(Date.now() + UNDO_SEND_WINDOW_MS, cancelHold);
+		window.setTimeout(() => {
+			if (cancelled) return;
+			useSendStatusStore.getState().beginDeliver();
+			void deliverNow().then((ok) => {
+				if (ok) {
+					useSendStatusStore.getState().finishDone();
+					// ✓已发送 holds ~1.4s before fading (对标 实测 60fps: 7.57→~8.9s)
+					window.setTimeout(() => useSendStatusStore.getState().close(), 1400);
+				} else {
+					useSendStatusStore.getState().close();
+				}
+			});
+		}, UNDO_SEND_WINDOW_MS);
 	};
 
 	return {
