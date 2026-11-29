@@ -56,6 +56,16 @@ export function senderInitial(sender: string, cachedName?: string): string {
 		if (ch) return ch.toLocaleUpperCase();
 	}
 	const address = senderAddress(sender);
+	// Bare machine addresses: derive from the domain (same brand word as
+	// senderLabel), never from mangled local parts (noreply_at_... → N).
+	if (address.includes("@")) {
+		const domain = address.split("@").pop() ?? "";
+		if (domain.includes(".")) {
+			const brand = domain.split(".").slice(-2).join(".");
+			const ch = Array.from(brand).find((c) => /\p{L}/u.test(c));
+			if (ch) return ch.toLocaleUpperCase();
+		}
+	}
 	const local = address.split("@")[0] ?? "";
 	const ch = Array.from(local).find((c) => /\p{L}|\p{N}/u.test(c));
 	return (ch ?? "?").toLocaleUpperCase();
