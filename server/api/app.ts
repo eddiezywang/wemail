@@ -39,6 +39,7 @@ import { buildSmartTagRoutes } from "./routes/smartTagRoutes.js";
 import { buildSummaryRoutes } from "./routes/summaryRoutes.js";
 import { buildRemoteImageRoutes } from "./routes/remoteImageRoutes.js";
 import { RemoteImageProxy } from "../wemail/mail/RemoteImageProxy.js";
+import { BusinessPreferenceService } from "../wemail/settings/BusinessPreferenceService.js";
 import { closeNodeHttpServer } from "./close-node-http-server.js";
 
 export interface LocalApiServer {
@@ -131,10 +132,19 @@ export function createLocalApiApp(options: CreateLocalApiAppOptions = {}) {
         // Desktop clients commonly run behind TUN-mode proxies whose DNS
         // answers every hostname with a 198.18/15 fake-IP. Hostname fetches
         // then route through the user's own proxy; literal-IP mail content
-        // stays blocked by the default address checks. Opt-in per
-        // environment (WEMAIL_TRUSTED_TUN_PROXY=1) — the default stays
-        // strict so headless/server deployments keep the address guard.
-        allowFakeIpResolutions: process.env.WEMAIL_TRUSTED_TUN_PROXY === "1",
+        // stays blocked by the default address checks. Users toggle this in
+        // Settings → Advanced → Data & Privacy; the env var is the fallback
+        // for deployments without a stored preference (headless stays strict).
+        allowFakeIpResolutions: () => {
+          const db = options.composition?.db;
+          if (!db) return process.env.WEMAIL_TRUSTED_TUN_PROXY === "1";
+          try {
+            const prefs = new BusinessPreferenceService(db);
+            return prefs.isStored() ? prefs.get().trustedTunProxy : process.env.WEMAIL_TRUSTED_TUN_PROXY === "1";
+          } catch {
+            return false;
+          }
+        },
       }),
     ),
   );

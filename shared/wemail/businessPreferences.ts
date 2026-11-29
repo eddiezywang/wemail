@@ -11,6 +11,8 @@ export interface BusinessPreferences {
   notificationSound: boolean;
   notificationContentMode: NotificationContentMode;
   dailyDigest: boolean;
+  /** 信任 TUN 代理的 198.18/15 fake-IP DNS。开启后邮件远程图片按域名经代理加载。 */
+  trustedTunProxy: boolean;
   interfaceLanguage: "auto" | "zh-CN" | "en";
   accountSignatures: Record<string, { enabled: boolean; customText: string }> | null;
 }
@@ -25,6 +27,7 @@ export const DEFAULT_BUSINESS_PREFERENCES: BusinessPreferences = {
   notificationSound: false,
   notificationContentMode: "full",
   dailyDigest: false,
+  trustedTunProxy: false,
   interfaceLanguage: "auto",
   accountSignatures: null,
 };
@@ -56,6 +59,7 @@ export function validateBusinessPreferences(value: unknown): BusinessPreferences
       "full",
     ),
     dailyDigest: bool("dailyDigest", false),
+    trustedTunProxy: bool("trustedTunProxy", false),
     interfaceLanguage: pick("interfaceLanguage", ["auto", "zh-CN", "en"], "auto"),
     accountSignatures: z.record(z.string(), z.object({ enabled: z.boolean(), customText: z.string().max(10000) })).nullable().catch(null).parse(input.accountSignatures),
   };
@@ -71,6 +75,7 @@ export const BusinessPreferencesPatchSchema = z.object({
   notificationSound: z.boolean(),
   notificationContentMode: z.enum(["full", "sender-only", "count-only"]),
   dailyDigest: z.boolean(),
+  trustedTunProxy: z.boolean(),
   interfaceLanguage: z.enum(["auto", "zh-CN", "en"]),
   accountSignatures: z.record(z.string(), z.object({ enabled: z.boolean(), customText: z.string().max(10000) })).nullable(),
 }).partial().strict();

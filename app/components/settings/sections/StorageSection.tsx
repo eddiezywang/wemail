@@ -12,6 +12,8 @@ import { ShieldIcon } from "@phosphor-icons/react/Shield";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
+import { Switch } from "~/components/ui/switch";
+import { setUserPreference, useUserPreferences } from "~/hooks/useUserPreferences";
 import { getUserFacingError } from "~/lib/user-facing-error";
 import {
 	Dialog,
@@ -31,6 +33,7 @@ type DataDirectoryInfo = NonNullable<
 >;
 
 export function StorageSection() {
+	const preferences = useUserPreferences();
 	const storage =
 		typeof window !== "undefined" ? window.wemailDesktop?.storage : undefined;
 	const [info, setInfo] = useState<DataDirectoryInfo | null>(null);
@@ -94,6 +97,29 @@ export function StorageSection() {
 					邮件、附件、AI 摘要全部存放在本机。可将数据迁移到空间更充足的磁盘。
 				</p>
 			</div>
+
+			<section className="rounded-xl border border-edge bg-paper-2 p-4" data-testid="remote-images-setting">
+				<div className="flex items-start justify-between gap-4">
+					<div>
+						<h3 className="text-sm font-semibold text-ink">远程图片</h3>
+						<p className="mt-1 max-w-xl text-xs leading-5 text-ink-3">
+							邮件正文里的图片由 WeMail 代为下载后显示，不会直接连接图片服务器。若你正在使用信任的 TUN 代理（如 Clash TUN 模式）且邮件图片无法加载，可开启下方兼容选项。
+						</p>
+						<label htmlFor="trusted-tun-proxy" className="mt-3 block text-sm font-medium text-ink">
+							兼容 TUN 代理的远程图片加载
+						</label>
+						<p className="mt-0.5 max-w-xl text-xs leading-5 text-ink-3">
+							开启后，图片域名解析到代理的虚拟地址时按域名经代理加载。仅在本机生效，不会允许追踪像素，也不会关闭地址校验。
+						</p>
+					</div>
+					<Switch
+						id="trusted-tun-proxy"
+						aria-label="兼容 TUN 代理的远程图片加载"
+						checked={preferences.trustedTunProxy}
+						onCheckedChange={(value) => setUserPreference("trustedTunProxy", value)}
+					/>
+				</div>
+			</section>
 
 			{info?.lastMigration ? (
 				<div

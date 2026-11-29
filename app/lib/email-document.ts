@@ -349,8 +349,12 @@ function buildDocument(
 			document.querySelectorAll("img[data-wemail-remote-image]").forEach(function(img) {
 				img.addEventListener("error", function() {
 					img.setAttribute("data-wemail-image-failed", "true");
-					img.title = "图片加载失败（" + (img.getAttribute("data-wemail-original-host") || "远程服务器") + "）";
+					img.title = "图片加载失败（" + (img.getAttribute("data-wemail-original-host") || "远程服务器") + "），点击查看处理方法";
 				}, { once: true });
+				img.addEventListener("click", function(event) {
+					event.preventDefault();
+					parent.postMessage({ __wemailRemoteImageFailed: true, host: img.getAttribute("data-wemail-original-host") || "" }, "*");
+				});
 			});
 		})();
 		document.addEventListener("click", function(event) {
@@ -396,7 +400,7 @@ ${dark ? "" : `[data-wemail-signature-brand="true"] a,
 	text-decoration: none;
 }`}
 img { max-width: 100%; height: auto; }
-img[data-wemail-image-failed="true"] { min-width: 80px; min-height: 24px; border: 1px dashed ${edge}; color: ${muted}; }
+img[data-wemail-image-failed="true"] { min-width: 80px; min-height: 24px; border: 1px dashed ${edge}; color: ${muted}; cursor: pointer; }
 blockquote { border-left: 3px solid ${edge}; padding-left: 1em; margin-left: 0; color: ${muted}; }
 pre { background: ${codeBg}; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
 table { border-collapse: collapse; max-width: 100%; }

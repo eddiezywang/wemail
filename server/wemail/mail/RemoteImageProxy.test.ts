@@ -238,6 +238,22 @@ test("allowFakeIpResolutions rechecks DNS before fetching: rebinding to a privat
   assert.equal(lookups, 2);
 });
 
+test("allowFakeIpResolutions getter is re-evaluated per request (settings toggle without restart)", async () => {
+  let allowed = false;
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const proxy = new RemoteImageProxy({
+    allowFakeIpResolutions: () => allowed,
+    resolveHostname: async () => ["198.18.0.8"],
+    fetcher: (async () => new Response(new Uint8Array(png), { status: 200 })) as typeof fetch,
+  });
+  const blocked = (error: unknown) => error instanceof RemoteImageError && error.code === "REMOTE_IMAGE_ADDRESS_BLOCKED";
+  await assert.rejects(() => proxy.fetchImage("https://images.example.com/a"), blocked);
+  allowed = true;
+  await proxy.fetchImage("https://images.example.com/b");
+  allowed = false;
+  await assert.rejects(() => proxy.fetchImage("https://images.example.com/c"), blocked);
+});
+
 test("allowFakeIpResolutions still blocks literal fake-IP targets", async () => {
   let requested = false;
   const proxy = new RemoteImageProxy({

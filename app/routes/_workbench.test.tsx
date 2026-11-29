@@ -348,10 +348,12 @@ describe("MessageListView", () => {
 		]);
 		const user = userEvent.setup();
 		renderMessageList([makeEmail("read-letter", { read: true })]);
-		expect(screen.getByTestId("home-other-folders")).toHaveTextContent("其他文件夹还有 74 封未读");
+		// Inbox holds only read mail → the zero-todo moment, which owns the
+		// other-folder shortcut (no greeting row is rendered in this state).
+		expect(screen.getByTestId("inbox-zero-moment")).toHaveTextContent("处理其他文件夹的 74 封");
 		await user.click(screen.getByRole("button", { name: "银行 40" }));
 		expect(screen.getByTestId("location-probe")).toHaveTextContent("/folder/%E9%93%B6%E8%A1%8C");
-		expect(screen.getAllByTestId("other-folder-unread-chip")).toHaveLength(2); // 垃圾邮件被排除
+		expect(screen.getAllByRole("button", { name: /\d+$/ })).toHaveLength(2); // 垃圾邮件被排除
 	});
 
 	it("offers a stop button while collecting unread mail", async () => {

@@ -27,6 +27,7 @@ export interface UserPreferences {
 	// Security
 	blockTrackerPixels: boolean;
 	linkSafetyPreview: boolean;
+	trustedTunProxy: boolean;
 
 	// Notifications
 	actionRequiredNotifications: boolean;
@@ -46,6 +47,7 @@ const DEFAULTS: UserPreferences = {
 	sendShortcut: "cmd-enter",
 	blockTrackerPixels: true,
 	linkSafetyPreview: true,
+	trustedTunProxy: false,
 	actionRequiredNotifications: true,
 	newMailNotifications: true,
 	notificationSound: false,
@@ -66,6 +68,7 @@ const BUSINESS_KEYS = new Set<keyof UserPreferences>([
 	"notificationContentMode",
 	"dailyDigest",
 	"interfaceLanguage",
+	"trustedTunProxy",
 ]);
 
 function readFromStorage(): UserPreferences {

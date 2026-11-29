@@ -1163,8 +1163,9 @@ export function MessageListView({
 			greeting: homeGrouping,
 			internalMode: internal,
 		}),
-		[emails, collapsedBuckets, selectedEmailId, homeGrouping],
+		[emails, collapsedBuckets, selectedEmailId, homeGrouping, internal],
 	);
+	const inboxHasTriageMail = homeGrouping && virtualMailLayout.rows.some((row) => row.kind === "header");
 	// Select-all must cover exactly what the list renders: zone grouping hides
 	// read mail on home and collapsed buckets hide their rows, so selecting the
 	// raw `emails` array would batch-act on messages the user never saw.
@@ -1336,11 +1337,10 @@ export function MessageListView({
 		[folders],
 	);
 	useEffect(() => {
-		if (!homeGrouping) return;
-		if (!query.hasNextPage || query.isFetchingNextPage || query.isLoading) return;
-		if (virtualMailLayout.rows.some((row) => row.kind === "mail")) return;
+		if (!homeGrouping || inboxHasTriageMail) return;
+		if (!query.hasNextPage || query.isFetchingNextPage || query.isLoading || query.isFetchNextPageError) return;
 		void query.fetchNextPage?.();
-	}, [homeGrouping, query, virtualMailLayout]);
+	}, [homeGrouping, inboxHasTriageMail, query]);
 
 	const visibleVirtualRows = useMemo(() => {
 		const overscan = 240;
@@ -2049,7 +2049,9 @@ export function MessageListView({
 						description={getUserFacingError(query.error, "请检查网络或邮箱连接后重试。")}
 						actions={[{ label: "重新加载", onClick: () => void query.refetch(), variant: "primary" }]}
 					/>
-				) : emails.length > 0 ? (
+				) : (homeGrouping
+					? inboxHasTriageMail || query.hasNextPage || query.isFetchingNextPage || query.isFetchNextPageError
+					: emails.length > 0) ? (
 					<div
 						className="relative"
 						style={{

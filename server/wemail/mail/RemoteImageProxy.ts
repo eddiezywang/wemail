@@ -60,7 +60,8 @@ export interface RemoteImageProxyOptions {
    * stack handles routing. Literal-IP targets stay blocked regardless.
    * Default false (strict SSRF posture); the desktop app enables it.
    */
-  allowFakeIpResolutions?: boolean;
+  /** Static flag, or a getter re-evaluated per request (live settings toggle). */
+  allowFakeIpResolutions?: boolean | (() => boolean);
   /**
    * Skip TLS certificate verification for proxied image fetches. Intended
    * for enterprise-internal image hosts whose certificates are issued by a
@@ -78,7 +79,7 @@ export class RemoteImageProxy {
   private readonly trustedHostSuffixes: string[];
   private readonly timeoutMs: number;
   private readonly allowInsecureTLS: boolean;
-  private readonly allowFakeIpResolutions: boolean;
+  private readonly allowFakeIpResolutions: boolean | (() => boolean);
   private readonly cache = new Map<string, CacheEntry>();
   private readonly pending = new Map<string, Promise<RemoteImageResult>>();
   private cachedBytes = 0;
@@ -188,6 +189,12 @@ export class RemoteImageProxy {
     }
   }
 
+  private fakeIpAllowed(): boolean {
+    return typeof this.allowFakeIpResolutions === "function"
+      ? this.allowFakeIpResolutions()
+      : this.allowFakeIpResolutions;
+  }
+
   private async assertSafeTarget(rawUrl: string, signal: AbortSignal): Promise<{ addresses: string[]; fakeIp: boolean }> {
     const url = new URL(normalizeRemoteImageUrl(rawUrl));
     const hostname = stripIpv6Brackets(url.hostname).toLowerCase();
@@ -207,7 +214,7 @@ export class RemoteImageProxy {
     // user's proxy". Literal fake-IP targets never reach here (they are
     // rejected as raw URLs before DNS, and the blocklist still applies to
     // mixed resolutions).
-    if (!trusted && !isIP(hostname) && this.allowFakeIpResolutions && addresses.every((address) => isFakeIpAddress(address))) {
+    if (!trusted && !isIP(hostname) && this.fakeIpAllowed() && addresses.every((address) => isFakeIpAddress(address))) {
       // Consistency guard: a real TUN proxy answers fake-IP on EVERY lookup.
       // If a fresh resolution now yields real addresses, DNS is being
       // manipulated (rebinding / split-horizon drift) — apply the strict

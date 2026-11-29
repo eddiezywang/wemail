@@ -199,6 +199,8 @@ export interface ComposeOptions {
 	prefilledTo?: string;
 }
 
+export type AdvancedPane = "signature" | "notifications" | "preferences" | "performance" | "data" | "diagnostics";
+
 export type SettingsSection =
 	| "account"
 	| "ai"
@@ -276,6 +278,9 @@ interface UIState {
 	isSettingsOpen: boolean;
 	settingsSection: SettingsSection;
 	settingsConnectionDetail: "wecli" | "feishu" | "wecom";
+	/** Which Advanced sub-pane is shown; deep links (e.g. failed mail images) set it. */
+	settingsAdvancedPane: AdvancedPane;
+	setSettingsAdvancedPane: (pane: AdvancedPane) => void;
 	openSettings: (
 		section?: SettingsSection,
 		connectionDetail?: "wecli" | "feishu" | "wecom",
@@ -368,6 +373,7 @@ export const useUIStore = create<UIState>((set, get) => ({
 	aiLauncherPosition: persistedAiLauncherPosition,
 	isSettingsOpen: false,
 	settingsSection: "account",
+	settingsAdvancedPane: "signature",
 	// P2.5: the open edition has no WeCLI connection entry.
 	settingsConnectionDetail: "feishu",
 	isCommandPaletteOpen: false,
@@ -498,6 +504,8 @@ export const useUIStore = create<UIState>((set, get) => ({
 			const nextSection = normalizeSettingsSection(section);
 			return state.settingsSection === nextSection ? state : { settingsSection: nextSection };
 		}),
+	setSettingsAdvancedPane: (pane) =>
+		set((state) => (state.settingsAdvancedPane === pane ? state : { settingsAdvancedPane: pane })),
 
 	openCommandPalette: () =>
 		set((state) => state.isCommandPaletteOpen ? state : { isCommandPaletteOpen: true }),

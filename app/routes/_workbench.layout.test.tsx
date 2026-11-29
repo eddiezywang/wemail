@@ -30,6 +30,15 @@ const notifications = [
 ];
 
 describe("layoutVirtualMailRows — 待读区按月归档 (对标 5.B-14)", () => {
+	it("leaves no triage section when all inbox notifications are read", () => {
+		const { rows } = layoutVirtualMailRows(
+			notifications.map((notification) => ({ ...notification, read: true })),
+			new Set(),
+			false,
+			{ grouping: "zone", greeting: true, internalMode: true },
+		);
+		expect(rows.map((row) => row.kind)).toEqual(["greeting"]);
+	});
 	it("splits the reading zone into month sub-headers when it spans months", () => {
 		const { rows } = layoutVirtualMailRows(
 			[...letters, ...readingAcrossMonths, ...notifications],

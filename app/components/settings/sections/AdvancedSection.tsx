@@ -5,6 +5,7 @@ import { SignatureIcon } from "@phosphor-icons/react/Signature";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { StethoscopeIcon } from "@phosphor-icons/react/Stethoscope";
 import { useEffect, useState } from "react";
+import { type AdvancedPane, useUIStore } from "~/hooks/useUIStore";
 import { toast } from "sonner";
 import { getUserFacingError } from "~/lib/user-facing-error";
 import { Button } from "~/components/ui/button";
@@ -20,8 +21,6 @@ import {
 	AI_WORKER_CONCURRENCY_MAX,
 	AI_WORKER_CONCURRENCY_MIN,
 } from "../../../../shared/wemail/settings";
-
-type AdvancedPane = "signature" | "notifications" | "preferences" | "performance" | "data" | "diagnostics";
 
 const PANES: Array<{
 	id: AdvancedPane;
@@ -68,7 +67,8 @@ const PANES: Array<{
 ];
 
 export function AdvancedSection() {
-	const [pane, setPane] = useState<AdvancedPane>("signature");
+	const pane = useUIStore((state) => state.settingsAdvancedPane);
+	const setPane = useUIStore((state) => state.setSettingsAdvancedPane);
 
 	return (
 		<div className="space-y-5">
