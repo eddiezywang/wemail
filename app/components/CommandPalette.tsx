@@ -14,6 +14,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
@@ -21,6 +22,7 @@ import { cn } from "~/lib/cn";
 import api from "~/services/api";
 import SenderAvatar from "~/components/wemail/SenderAvatar";
 import { useCurrentAccount } from "~/queries/currentAccount";
+import { queryKeys } from "~/queries/keys";
 import type { Email } from "~/types";
 import {
 	listCommands,
@@ -274,6 +276,7 @@ export default function CommandPalette() {
 	);
 
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const { data: currentAccount } = useCurrentAccount();
 	const mailboxId = currentAccount?.account?.id;
 	const [mailHits, setMailHits] = useState<Email[]>([]);
@@ -294,10 +297,12 @@ export default function CommandPalette() {
 		const timer = window.setTimeout(() => {
 			(async () => {
 				try {
-					const mail = await api.searchEmails(mailboxId, { q, scope: "all", limit: "5" }, { signal: controller.signal });
+					// searchDesktopEmails reads params.query — passing "q" dropped the
+					// keyword entirely and the groups listed unfiltered results.
+					const mail = await api.searchEmails(mailboxId, { query: q, scope: "all", limit: "5" }, { signal: controller.signal });
 					const mails = Array.isArray(mail) ? mail : mail.emails ?? [];
 					setMailHits(mails.slice(0, 4));
-					const addressed = await api.searchEmails(mailboxId, { q, scope: "address", limit: "10" }, { signal: controller.signal });
+					const addressed = await api.searchEmails(mailboxId, { query: q, scope: "address", limit: "10" }, { signal: controller.signal });
 					const addressedEmails = Array.isArray(addressed) ? addressed : addressed.emails ?? [];
 					const seen = new Set<string>();
 					const senders: Array<{ label: string; address: string }> = [];
@@ -311,18 +316,26 @@ export default function CommandPalette() {
 						if (senders.length >= 4) break;
 					}
 					setSenderHits(senders);
-					const withAtt = await api.searchEmails(mailboxId, { q, has_attachment: "true", limit: "10" }, { signal: controller.signal });
+					const withAtt = await api.searchEmails(mailboxId, { query: q, has_attachment: "true", limit: "10" }, { signal: controller.signal });
 					const attEmails = Array.isArray(withAtt) ? withAtt : withAtt.emails ?? [];
 					const needle = q.toLowerCase();
 					const atts: Array<{ email: Email; filename: string }> = [];
 					for (const email of attEmails) {
-						for (const att of email.attachments ?? []) {
+						if (atts.length >= 4) break;
+						// Search summaries carry no attachment names; resolve details through
+						// the shared query cache (same key the detail panel uses, so already-
+						// opened mails cost nothing).
+						const detail = await queryClient.fetchQuery({
+							queryKey: queryKeys.emails.detail(mailboxId, email.id),
+							queryFn: ({ signal: detailSignal }) => api.getEmail(mailboxId, email.id, { signal: detailSignal }),
+							staleTime: 30_000,
+						});
+						for (const att of detail.attachments ?? []) {
 							if (att.filename.toLowerCase().includes(needle)) {
-								atts.push({ email, filename: att.filename });
+								atts.push({ email: detail, filename: att.filename });
 								break;
 							}
 						}
-						if (atts.length >= 4) break;
 					}
 					setAttachmentHits(atts);
 				} catch {
