@@ -61,6 +61,30 @@ export function senderInitial(sender: string, cachedName?: string): string {
 	return (ch ?? "?").toLocaleUpperCase();
 }
 
+/**
+ * Human-readable sender text: display name wins; bare machine addresses
+ * (noreply@em.openai.com) degrade to the registrable domain instead of a
+ * raw mangled local part. the reference client uses fallback avatars + aggregation; this is
+ * our readable equivalent for the text slot.
+ */
+export function senderLabel(sender: string, cachedName?: string): string {
+	const named = cachedName ?? sender.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim();
+	if (named) return named;
+	const address = senderAddress(sender);
+	const domain = address.split("@").pop() ?? "";
+	if (address.includes("@") && domain.includes(".")) {
+		const labels = domain.split(".");
+		return labels.slice(-2).join(".");
+	}
+	return sender.trim();
+}
+
+/** Reactive variant: reads the sender-name cache (list rows / reader header). */
+export function useSenderLabel(sender: string): string {
+	const cachedName = useSenderNameCache((s) => s.names[senderAddress(sender)]);
+	return senderLabel(sender, cachedName);
+}
+
 interface SenderAvatarProps {
 	sender: string;
 	size?: number;
