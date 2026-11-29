@@ -222,7 +222,7 @@ test("allowFakeIpResolutions rechecks DNS before fetching: rebinding to a privat
     allowFakeIpResolutions: true,
     resolveHostname: async () => {
       lookups += 1;
-      return lookups === 1 ? ["198.18.0.8"] : ["192.168.1.10"];
+      return lookups === 1 ? ["198.18.0.8"] : ["100.64.0.10"];
     },
     fetcher: (async () => {
       requested = true;
