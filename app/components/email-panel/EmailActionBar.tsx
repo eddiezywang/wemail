@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import SnoozeMenu from "~/components/SnoozeMenu";
 
 interface EmailActionBarProps {
-	onDone: () => void;
 	onLater: (at: Date) => void;
 	onStar: () => void;
 	starred?: boolean;
@@ -15,11 +14,12 @@ interface EmailActionBarProps {
 }
 
 /**
- * Fog-style bottom-center reader action pill: 完成(E)│稍后(L)│星标(S)│回复(R),
- * each key shown as a corner badge. Enters once on mount (200ms, UI ease);
- * buttons press scale .985; transform/opacity only.
+ * Fog-style bottom-center reader action pill: 稍后(L)│星标(S)│回复(R), each key
+ * shown as a corner badge. Enters once on mount (200ms, UI ease); buttons press
+ * scale .985; transform/opacity only. No 完成/E — enterprise inboxes keep read
+ * mail in place for trace-back; “pending” is simply the unread state.
  */
-export default function EmailActionBar({ onDone, onLater, onStar, starred, onReply }: EmailActionBarProps) {
+export default function EmailActionBar({ onLater, onStar, starred, onReply }: EmailActionBarProps) {
 	const [entered, setEntered] = useState(false);
 
 	useEffect(() => {
@@ -42,10 +42,6 @@ export default function EmailActionBar({ onDone, onLater, onStar, starred, onRep
 					transition-[opacity,transform] duration-200 ease-[cubic-bezier(.2,.8,.2,1)]
 					motion-reduce:transition-none ${entered ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"}`}
 			>
-				<button type="button" className={item} onClick={onDone} data-testid="action-bar-done">
-					完成
-					<span className={kbd}>E</span>
-				</button>
 				<SnoozeMenu title="稍后处理" align="center" onPick={onLater}>
 					<button type="button" className={item} data-testid="action-bar-later">
 						稍后

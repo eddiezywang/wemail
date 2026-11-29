@@ -508,19 +508,6 @@ function EmailPanel({
 			},
 		);
 	};
-	// Fog-style Done: mark read, archive when the provider has an archive
-	// folder, then close — same semantics as the global `e` shortcut plus read.
-	const handleDone = () => {
-		if (!mailboxId) return;
-		if (!email.read) {
-			updateEmail.mutate({ mailboxId, id: email.id, data: { read: true } });
-		}
-		if (canArchive) {
-			handleArchive();
-		} else {
-			closePanel();
-		}
-	};
 	// Archive needs a physical archive folder on the provider; hide the action
 	// for mailboxes that have none (mirrors the isDraft hiding below).
 	const canArchive = folders.some((folder) => folderRole(folder.id) === "archive");
@@ -930,7 +917,6 @@ function EmailPanel({
 
 			{!isDraftFolder ? (
 				<EmailActionBar
-					onDone={handleDone}
 					onLater={handleLater}
 					onStar={toggleStar}
 					starred={email.starred}
