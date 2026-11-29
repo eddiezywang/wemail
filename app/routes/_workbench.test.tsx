@@ -234,6 +234,34 @@ describe("MessageListView", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("select-all on home covers only rendered (unread-zone) rows, not hidden read mail", async () => {
+		const user = userEvent.setup();
+		vi.spyOn(api, "deleteEmail").mockResolvedValue({ ok: true } as never);
+		// Home zone grouping renders unread mail only; two read mails stay in the
+		// data but must never be selected or batch-acted on.
+		renderMessageList([
+			makeEmail("unread-1"),
+			makeEmail("unread-2"),
+			makeEmail("read-1", { read: true }),
+			makeEmail("read-2", { read: true }),
+		]);
+		// The bulk toolbar appears once something is selected (review scenario:
+		// tick one unread row, then select-all).
+		await user.click(screen.getAllByRole("checkbox", { name: "选择邮件" })[0]);
+		await user.click(screen.getByRole("button", { name: /封已选/ }));
+		expect(screen.getByRole("button", { name: /2 封已选/ })).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "批量移到回收站" }));
+		await waitFor(() => {
+			expect(api.deleteEmail).toHaveBeenCalledTimes(2);
+		});
+		const calledIds = vi.mocked(api.deleteEmail).mock.calls.map((call) => call[1]);
+		expect(calledIds.sort()).toEqual(["unread-1", "unread-2"]);
+		// Selection cleared → the bulk toolbar disappears entirely.
+		await waitFor(() => {
+			expect(screen.queryByTestId("mail-selection-toolbar")).not.toBeInTheDocument();
+		});
+	});
+
 	it("opens the same mail actions from the row button, keyboard shortcut and right click", async () => {
 		const user = userEvent.setup();
 		vi.spyOn(api, "getIntelligence").mockResolvedValue({} as never);
