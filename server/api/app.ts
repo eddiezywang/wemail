@@ -131,8 +131,10 @@ export function createLocalApiApp(options: CreateLocalApiAppOptions = {}) {
         // Desktop clients commonly run behind TUN-mode proxies whose DNS
         // answers every hostname with a 198.18/15 fake-IP. Hostname fetches
         // then route through the user's own proxy; literal-IP mail content
-        // stays blocked by the default address checks.
-        allowFakeIpResolutions: true,
+        // stays blocked by the default address checks. Opt-in per
+        // environment (WEMAIL_TRUSTED_TUN_PROXY=1) — the default stays
+        // strict so headless/server deployments keep the address guard.
+        allowFakeIpResolutions: process.env.WEMAIL_TRUSTED_TUN_PROXY === "1",
       }),
     ),
   );
