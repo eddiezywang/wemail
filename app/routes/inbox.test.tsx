@@ -85,7 +85,8 @@ describe("InboxRoute", () => {
 
 	it("uses the shared banner-free message list", () => {
 		const { getByTestId } = renderRoute();
-		expect(getByTestId("message-list")).toHaveAttribute("data-category-tabs", "true");
+		// 分类 tab 归「所有邮件」——收件箱是待办工作台,不再挂智能分类
+		expect(getByTestId("message-list")).toHaveAttribute("data-category-tabs", "false");
 	});
 
 	it("refetches list emails with active filter params", async () => {
