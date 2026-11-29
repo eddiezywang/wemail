@@ -37,6 +37,7 @@ import {
 	useMoveEmail,
 	useUpdateEmail,
 } from "~/queries/emails";
+import { useSnoozeMessage } from "~/queries/snooze";
 import type { Email } from "~/types";
 import { ConfirmActionDialog } from "~/components/ui/confirm-action-dialog";
 
@@ -65,6 +66,7 @@ export default function CommandPaletteRegistrar() {
 	const updateEmail = useUpdateEmail();
 	const moveEmail = useMoveEmail();
 	const deleteEmail = useDeleteEmail();
+	const snoozeEmail = useSnoozeMessage();
 	const [pendingAction, setPendingAction] = useState<{
 		kind: "delete" | "spam";
 		mailboxId: string;
@@ -128,6 +130,50 @@ export default function CommandPaletteRegistrar() {
 				section: "Navigation",
 				shortcut: "k",
 				handler: () => navigateRequest("previous"),
+			},
+
+			// ---------- 直达 (GoTo; ⌘K empty-query navigation group) ----------
+			{
+				id: "goto.inbox",
+				title: "收件箱",
+				section: "直达",
+				handler: () => navigate("/"),
+			},
+			{
+				id: "goto.later",
+				title: "稍后",
+				section: "直达",
+				handler: () => navigate("/folder/snoozed"),
+			},
+			{
+				id: "goto.starred",
+				title: "星标",
+				section: "直达",
+				handler: () => navigate("/folder/starred"),
+			},
+			{
+				id: "goto.allmail",
+				title: "所有邮件",
+				section: "直达",
+				handler: () => navigate("/folder/all-mail"),
+			},
+			{
+				id: "goto.sent",
+				title: "已发送",
+				section: "直达",
+				handler: () => navigate("/folder/sent"),
+			},
+			{
+				id: "goto.drafts",
+				title: "草稿",
+				section: "直达",
+				handler: () => navigate("/folder/draft"),
+			},
+			{
+				id: "goto.settings",
+				title: "设置",
+				section: "直达",
+				handler: () => useUIStore.getState().openSettings(),
 			},
 
 			// ---------- Actions ----------
@@ -196,6 +242,44 @@ export default function CommandPaletteRegistrar() {
 						id: email.id,
 						data: { read: !email.read },
 					});
+				}),
+			},
+			{
+				id: "action.star",
+				title: "星标 / 取消星标",
+				section: "Actions",
+				shortcut: "s",
+				when: hasSelection,
+				handler: requireSelection(({ mailboxId: mid, email }) => {
+					updateEmail.mutate({
+						mailboxId: mid,
+						id: email.id,
+						data: { starred: !email.starred },
+					});
+				}),
+			},
+			{
+				// reference-style Later: no picker on the key, straight to tomorrow 8:00.
+				id: "action.later",
+				title: "稍后（明早 8:00）",
+				section: "Actions",
+				shortcut: "l",
+				when: hasSelection,
+				handler: requireSelection(({ email }) => {
+					const at = new Date();
+					at.setDate(at.getDate() + 1);
+					at.setHours(8, 0, 0, 0);
+					snoozeEmail.mutate(
+						{ emailId: email.id, until: at.toISOString() },
+						{
+							onSuccess: () => {
+								toast.success("已稍后：明早 8:00");
+								useUIStore.getState().closePanel();
+							},
+							onError: (err) =>
+								toast.error(getUserFacingError(err, "稍后失败，请稍后重试。")),
+						},
+					);
 				}),
 			},
 			{

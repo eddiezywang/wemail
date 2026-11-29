@@ -13,9 +13,15 @@
  */
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useNavigate } from "react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
+import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { cn } from "~/lib/cn";
+import api from "~/services/api";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
+import { useCurrentAccount } from "~/queries/currentAccount";
+import type { Email } from "~/types";
 import {
 	listCommands,
 	subscribe,
@@ -139,6 +145,78 @@ interface FilteredGroup {
 	items: FilteredItem[];
 }
 
+type PaletteRow =
+	| { kind: "section"; label: string }
+	| { kind: "command"; item: FilteredItem; index: number }
+	| { kind: "anchor"; query: string; index: number }
+	| { kind: "mail"; email: Email; index: number }
+	| { kind: "sender"; label: string; address: string; index: number }
+	| { kind: "attachment"; email: Email; filename: string; index: number };
+
+function senderLabelOf(sender: string | undefined): string {
+	if (!sender) return "";
+	const quoted = sender.match(/"([^"]+)"/);
+	if (quoted) return quoted[1];
+	const angled = sender.match(/^([^<]*)</);
+	if (angled && angled[1].trim()) return angled[1].trim();
+	const at = sender.indexOf("@");
+	return at > 0 ? sender.slice(0, at) : sender;
+}
+
+function senderAddressOf(sender: string | undefined): string {
+	if (!sender) return "";
+	const angled = sender.match(/<([^>]+)>/);
+	if (angled) return angled[1].trim();
+	return sender.trim();
+}
+
+function rowDomId(row: PaletteRow): string {
+	switch (row.kind) {
+		case "command":
+			return row.item.command.id;
+		case "anchor":
+			return "search-anchor";
+		case "mail":
+			return row.email.id;
+		case "sender":
+			return `sender:${row.address}`;
+		case "attachment":
+			return `att:${row.email.id}:${row.filename}`;
+		default:
+			return "command-option";
+	}
+}
+
+interface PaletteResultButtonProps {
+	id: string;
+	active: boolean;
+	index: number;
+	onActivate: () => void;
+	children: React.ReactNode;
+}
+
+function PaletteResultButton({ id, active, index, onActivate, children }: PaletteResultButtonProps) {
+	return (
+		<button
+			id={id}
+			role="option"
+			aria-selected={active}
+			type="button"
+			data-cmd-index={index}
+			onMouseEnter={() => {
+				// handled by parent via setActiveIndex
+			}}
+			onClick={onActivate}
+			className={cn(
+				"flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors motion-reduce:transition-none sm:min-h-0",
+				active ? "bg-paper-3 text-ink" : "text-ink-2 hover:bg-paper-3",
+			)}
+		>
+			{children}
+		</button>
+	);
+}
+
 function fuzzyMatch(haystack: string, needle: string): boolean {
 	if (!needle) return true;
 	const h = haystack.toLowerCase();
@@ -179,6 +257,7 @@ export default function CommandPalette() {
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const closeRef = useRef<HTMLButtonElement>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 
 	// Reset the query each time the palette opens so users start fresh.
@@ -189,40 +268,163 @@ export default function CommandPalette() {
 		}
 	}, [isCommandPaletteOpen]);
 
-	const groups = useMemo(
+	const commandGroups = useMemo(
 		() => filterAndGroup(allCommands, query.trim()),
 		[allCommands, query],
 	);
 
-	// Flatten groups into a single index space for arrow navigation.
-	const flatItems = useMemo<FilteredItem[]>(
-		() => groups.flatMap((g) => g.items),
-		[groups],
+	const navigate = useNavigate();
+	const { data: currentAccount } = useCurrentAccount();
+	const mailboxId = currentAccount?.account?.id;
+	const [mailHits, setMailHits] = useState<Email[]>([]);
+	const [senderHits, setSenderHits] = useState<Array<{ label: string; address: string }>>([]);
+	const [attachmentHits, setAttachmentHits] = useState<Array<{ email: Email; filename: string }>>([]);
+
+	// reference spec: with a query, the palette searches the local mail database for
+	// mails, distinct senders and matching attachment filenames (debounced).
+	useEffect(() => {
+		const q = query.trim();
+		if (!isCommandPaletteOpen || !q || !mailboxId) {
+			setMailHits([]);
+			setSenderHits([]);
+			setAttachmentHits([]);
+			return;
+		}
+		const controller = new AbortController();
+		const timer = window.setTimeout(() => {
+			(async () => {
+				try {
+					const mail = await api.searchEmails(mailboxId, { q, scope: "all", limit: "5" }, { signal: controller.signal });
+					const mails = Array.isArray(mail) ? mail : mail.emails ?? [];
+					setMailHits(mails.slice(0, 4));
+					const addressed = await api.searchEmails(mailboxId, { q, scope: "address", limit: "10" }, { signal: controller.signal });
+					const addressedEmails = Array.isArray(addressed) ? addressed : addressed.emails ?? [];
+					const seen = new Set<string>();
+					const senders: Array<{ label: string; address: string }> = [];
+					for (const email of addressedEmails) {
+						const label = senderLabelOf(email.sender);
+						const address = senderAddressOf(email.sender);
+						const key = address || label;
+						if (!key || seen.has(key)) continue;
+						seen.add(key);
+						senders.push({ label, address });
+						if (senders.length >= 4) break;
+					}
+					setSenderHits(senders);
+					const withAtt = await api.searchEmails(mailboxId, { q, has_attachment: "true", limit: "10" }, { signal: controller.signal });
+					const attEmails = Array.isArray(withAtt) ? withAtt : withAtt.emails ?? [];
+					const needle = q.toLowerCase();
+					const atts: Array<{ email: Email; filename: string }> = [];
+					for (const email of attEmails) {
+						for (const att of email.attachments ?? []) {
+							if (att.filename.toLowerCase().includes(needle)) {
+								atts.push({ email, filename: att.filename });
+								break;
+							}
+						}
+						if (atts.length >= 4) break;
+					}
+					setAttachmentHits(atts);
+				} catch {
+					// aborted, or the mail database is unavailable — groups stay empty
+				}
+			})();
+		}, 180);
+		return () => {
+			window.clearTimeout(timer);
+			controller.abort();
+		};
+	}, [query, isCommandPaletteOpen, mailboxId]);
+
+	const rows = useMemo<PaletteRow[]>(() => {
+		const q = query.trim();
+		const out: PaletteRow[] = [];
+		let index = 0;
+		if (!q) {
+			for (const g of commandGroups) {
+				if (g.section !== "直达" && g.section !== "Navigation") continue;
+				out.push({ kind: "section", label: g.section });
+				for (const item of g.items) out.push({ kind: "command", item, index: index++ });
+			}
+			return out;
+		}
+		out.push({ kind: "section", label: "搜索" });
+		out.push({ kind: "anchor", query: q, index: index++ });
+		if (mailHits.length) {
+			out.push({ kind: "section", label: "邮件" });
+			for (const email of mailHits) out.push({ kind: "mail", email, index: index++ });
+		}
+		if (senderHits.length) {
+			out.push({ kind: "section", label: "发件人" });
+			for (const s of senderHits) out.push({ kind: "sender", label: s.label, address: s.address, index: index++ });
+		}
+		if (attachmentHits.length) {
+			out.push({ kind: "section", label: "附件" });
+			for (const a of attachmentHits) out.push({ kind: "attachment", email: a.email, filename: a.filename, index: index++ });
+		}
+		const commandItems = commandGroups.flatMap((g) => g.items);
+		if (commandItems.length) {
+			out.push({ kind: "section", label: "命令" });
+			for (const item of commandItems) out.push({ kind: "command", item, index: index++ });
+		}
+		return out;
+	}, [commandGroups, query, mailHits, senderHits, attachmentHits]);
+
+	type SelectableRow = Exclude<PaletteRow, { kind: "section" }>;
+	const selectableRows = useMemo(
+		() => rows.filter((r): r is SelectableRow => r.kind !== "section"),
+		[rows],
 	);
+	// reference: the search anchor always exists for a non-empty query; when nothing
+	// else matched we still show the anchor plus the suggestion grid.
+	const onlyAnchor = selectableRows.length === 1 && selectableRows[0].kind === "anchor";
 
 	// Clamp activeIndex when the filter changes.
 	useEffect(() => {
-		if (activeIndex >= flatItems.length) setActiveIndex(0);
-	}, [flatItems.length, activeIndex]);
+		if (activeIndex >= selectableRows.length) setActiveIndex(0);
+	}, [selectableRows.length, activeIndex]);
 
-	const runItem = (item: FilteredItem | undefined) => {
-		if (!item || !item.enabled) return;
-		closeCommandPalette();
-		// Defer to next tick so the dialog tear-down doesn't swallow the
-		// handler's own focus management (e.g. opening the compose
-		// window which itself takes focus).
-		queueMicrotask(() => item.command.handler());
+	const runRow = (row: SelectableRow | undefined) => {
+		if (!row) return;
+		switch (row.kind) {
+			case "command": {
+				if (!row.item.enabled) return;
+				closeCommandPalette();
+				// Defer to next tick so the dialog tear-down doesn't swallow the
+				// handler's own focus management (e.g. opening the compose
+				// window which itself takes focus).
+				queueMicrotask(() => row.item.command.handler());
+				return;
+			}
+			case "anchor": {
+				closeCommandPalette();
+				navigate(`/?q=${encodeURIComponent(row.query)}`);
+				return;
+			}
+			case "mail":
+			case "attachment": {
+				closeCommandPalette();
+				useUIStore.getState().selectEmail(row.email.id);
+				return;
+			}
+			case "sender": {
+				closeCommandPalette();
+				navigate(`/?q=${encodeURIComponent(row.address)}`);
+				return;
+			}
+		}
 	};
 
 	const runActive = () => {
-		runItem(flatItems[activeIndex]);
+		runRow(selectableRows[activeIndex]);
 	};
 	const moveActive = (direction: 1 | -1) => {
-		if (flatItems.length === 0) return;
+		if (selectableRows.length === 0) return;
 		let next = activeIndex;
-		for (let attempts = 0; attempts < flatItems.length; attempts++) {
-			next = (next + direction + flatItems.length) % flatItems.length;
-			if (flatItems[next]?.enabled) {
+		for (let attempts = 0; attempts < selectableRows.length; attempts++) {
+			next = (next + direction + selectableRows.length) % selectableRows.length;
+			const candidate = selectableRows[next];
+			if (candidate.kind !== "command" || candidate.item.enabled) {
 				setActiveIndex(next);
 				return;
 			}
@@ -230,6 +432,7 @@ export default function CommandPalette() {
 	};
 
 	const handleKeyDown = (event: React.KeyboardEvent) => {
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 		if (event.key === "ArrowDown") {
 			event.preventDefault();
 			moveActive(1);
@@ -255,11 +458,10 @@ export default function CommandPalette() {
 			`[data-cmd-index="${activeIndex}"]`,
 		);
 		if (activeEl) {
-			activeEl.scrollIntoView({ block: "nearest" });
+			activeEl.scrollIntoView?.({ block: "nearest" });
 		}
 	}, [activeIndex]);
 
-	let runningIndex = 0;
 
 	return (
 		<DialogPrimitive.Root
@@ -279,12 +481,13 @@ export default function CommandPalette() {
 				<DialogPrimitive.Content
 					onOpenAutoFocus={(e) => {
 						e.preventDefault();
-						inputRef.current?.focus();
+						(window.matchMedia?.("(pointer: coarse)").matches
+							? closeRef.current
+							: inputRef.current)?.focus({ preventScroll: true });
 					}}
 					className={cn(
-						"fixed left-1/2 top-[20%] z-50 w-full max-w-xl -translate-x-1/2",
-						"bg-paper-2 text-ink border border-edge rounded-xl shadow-[var(--shadow-3)]",
-						"overflow-hidden",
+						"fixed left-1/2 top-[max(0.5rem,env(safe-area-inset-top))] z-50 flex max-h-[min(60dvh,30rem)] w-[calc(100%-1rem)] max-w-xl -translate-x-1/2 flex-col sm:top-[20%] sm:max-h-[70dvh]",
+						"overflow-hidden rounded-xl border border-edge bg-paper-2 text-ink shadow-[var(--shadow-3)] motion-reduce:transition-none",
 						"transition-opacity duration-150",
 						"data-[state=open]:opacity-100 data-[state=closed]:opacity-0",
 					)}
@@ -296,7 +499,7 @@ export default function CommandPalette() {
 						搜索并运行 WeMail 命令。使用上下方向键导航，回车执行。
 					</DialogPrimitive.Description>
 
-					<div className="flex items-center gap-2 px-4 py-3 border-b border-edge">
+					<div className="flex shrink-0 items-center gap-2 border-b border-edge px-4 py-1.5">
 						<MagnifyingGlassIcon size={16} className="text-ink-3" />
 						<input
 							ref={inputRef}
@@ -309,17 +512,19 @@ export default function CommandPalette() {
 							onKeyDown={handleKeyDown}
 							placeholder="搜索命令…"
 							role="combobox"
+							aria-label="搜索命令"
 							aria-autocomplete="list"
 							aria-expanded={isCommandPaletteOpen}
 							aria-controls="command-palette-options"
 							aria-activedescendant={
-								flatItems[activeIndex]
-									? `command-option-${flatItems[activeIndex].command.id}`
+								selectableRows[activeIndex]
+									? `command-option-${rowDomId(selectableRows[activeIndex])}`
 									: undefined
 							}
-							className="flex-1 bg-transparent text-sm text-ink placeholder:text-ink-3 focus:outline-none"
+							className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-3 focus:outline-none sm:text-sm [@media(pointer:coarse)]:text-base"
 							data-testid="command-palette-input"
 						/>
+						<DialogPrimitive.Close ref={closeRef} className="min-h-11 rounded-md px-2 text-sm text-ink-3 hover:bg-paper-3 focus-visible:ring-2 focus-visible:ring-ring sm:[@media(pointer:fine)]:hidden">关闭</DialogPrimitive.Close>
 					</div>
 
 					<div
@@ -327,20 +532,42 @@ export default function CommandPalette() {
 						ref={listRef}
 						role="listbox"
 						aria-label="命令搜索结果"
-						className="max-h-[60vh] overflow-y-auto py-1"
+						className="min-h-0 overflow-y-auto overscroll-contain py-1"
 						data-testid="command-palette-list"
 					>
-						{flatItems.length === 0 ? (
+						{selectableRows.length === 0 || onlyAnchor ? (
+						<>
+														{onlyAnchor ? (
+								<div className="py-1">
+									<div className="px-4 py-1 text-xs font-semibold uppercase tracking-wider text-ink-3">搜索</div>
+									<button
+										id="command-option-search-anchor"
+										role="option"
+										aria-selected={activeIndex === 0}
+										type="button"
+										data-cmd-index={0}
+										data-cmd-id="search-anchor"
+										onClick={() => navigate(`/?q=${encodeURIComponent(query.trim())}`)}
+										className={cn(
+											"flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm transition-colors motion-reduce:transition-none sm:min-h-0",
+											activeIndex === 0 ? "bg-paper-3 text-ink" : "text-ink-2 hover:bg-paper-3",
+										)}
+									>
+										<MagnifyingGlassIcon size={14} className="shrink-0 text-ink-3" />
+										<span className="truncate">搜索邮件 “{query.trim()}”</span>
+									</button>
+								</div>
+							) : null}
 							<div className="px-3 py-3" data-testid="command-palette-empty">
-								<p className="px-1 pb-2 text-sm text-ink-3">
-									未找到「{query.trim()}」相关的命令，试试这些：
+								<p className="px-1 pb-2 text-sm text-ink-3 [overflow-wrap:anywhere]">
+									{query.trim() ? `未找到「${query.trim()}」相关的命令，试试这些：` : "试试这些："}
 								</p>
 								<div className="grid grid-cols-2 gap-2">
 									{pickEmptyStateCommands(allCommands).map((item) => (
 										<button
 											key={item.command.id}
 											type="button"
-											onClick={() => runItem(item)}
+											onClick={() => runRow({ kind: "command", item, index: 0 })}
 											className="flex min-h-16 items-start gap-2.5 rounded-lg border border-edge bg-paper-2 p-2.5 text-left transition-colors hover:border-edge-2 hover:bg-summary-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 										>
 											<span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-coral" aria-hidden="true" />
@@ -352,47 +579,129 @@ export default function CommandPalette() {
 									))}
 								</div>
 							</div>
-						) : (
-							groups.map((group) => (
-								<div key={group.section} className="py-1">
-									<div className="px-4 py-1 text-xs font-semibold uppercase tracking-wider text-ink-3">
-										{group.section}
+						</>
+					) : (
+						rows.map((row) => {
+							if (row.kind === "section") {
+								return (
+									<div key={`section:${row.label}`} className="py-1">
+										<div className="px-4 py-1 text-xs font-semibold uppercase tracking-wider text-ink-3">
+											{row.label}
+										</div>
 									</div>
-									{group.items.map((item) => {
-										const idx = runningIndex++;
-										const isActive = idx === activeIndex;
-										return (
-											<button
-												id={`command-option-${item.command.id}`}
-												role="option"
-												aria-selected={isActive}
-												key={item.command.id}
-												type="button"
-												data-cmd-index={idx}
-												data-cmd-id={item.command.id}
-												disabled={!item.enabled}
-												onMouseEnter={() => setActiveIndex(idx)}
-												onClick={() => {
-													setActiveIndex(idx);
-													runItem(item);
-												}}
-												className={cn(
-													"flex items-center justify-between w-full px-4 py-2 text-left text-sm transition-colors",
-													isActive
-														? "bg-paper-3 text-ink"
-														: "text-ink-2 hover:bg-paper-3",
-													!item.enabled && "opacity-40 cursor-not-allowed",
-												)}
-											>
-												<span className="truncate">{highlightTitle(item.command.title, query)}</span>
-												{item.command.shortcut ? (
-													<ShortcutHint shortcut={item.command.shortcut} />
-												) : null}
-											</button>
-										);
-									})}
-								</div>
-							))
+								);
+							}
+							const idx = row.index;
+							const isActive = idx === activeIndex;
+							const domId = `command-option-${rowDomId(row)}`;
+							if (row.kind === "anchor") {
+								return (
+									<button
+										id={domId}
+										role="option"
+										aria-selected={isActive}
+										key="search-anchor"
+										type="button"
+										data-cmd-index={idx}
+										data-cmd-id="search-anchor"
+										onMouseEnter={() => setActiveIndex(idx)}
+										onClick={() => {
+											setActiveIndex(idx);
+											runRow(row);
+										}}
+										className={cn(
+											"flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm transition-colors motion-reduce:transition-none sm:min-h-0",
+											isActive ? "bg-paper-3 text-ink" : "text-ink-2 hover:bg-paper-3",
+										)}
+									>
+										<MagnifyingGlassIcon size={14} className="shrink-0 text-ink-3" />
+										<span className="truncate">搜索邮件 “{row.query}”</span>
+									</button>
+								);
+							}
+							const activate = () => {
+								setActiveIndex(idx);
+								runRow(row);
+							};
+							if (row.kind === "command") {
+								return (
+									<button
+										id={domId}
+										role="option"
+										aria-selected={isActive}
+										key={row.item.command.id}
+										type="button"
+										data-cmd-index={idx}
+										data-cmd-id={row.item.command.id}
+										disabled={!row.item.enabled}
+										onMouseEnter={() => setActiveIndex(idx)}
+										onClick={activate}
+										className={cn(
+											"flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm transition-colors motion-reduce:transition-none sm:min-h-0",
+											isActive ? "bg-paper-3 text-ink" : "text-ink-2 hover:bg-paper-3",
+											!row.item.enabled && "opacity-40 cursor-not-allowed",
+										)}
+									>
+										<span className="truncate">{highlightTitle(row.item.command.title, query)}</span>
+										{row.item.command.shortcut ? (
+											<ShortcutHint shortcut={row.item.command.shortcut} />
+										) : null}
+									</button>
+								);
+							}
+							if (row.kind === "mail") {
+								return (
+									<PaletteResultButton
+										key={row.email.id}
+										id={domId}
+										active={isActive}
+										index={idx}
+										onActivate={activate}
+									>
+										<SenderAvatar sender={row.email.sender} size={18} />
+										<span className="min-w-0 flex-1 truncate">
+											{senderLabelOf(row.email.sender)}
+											<span className="mx-1.5 text-ink-4">·</span>
+											{highlightTitle(row.email.subject, query)}
+										</span>
+									</PaletteResultButton>
+								);
+							}
+							if (row.kind === "sender") {
+								return (
+									<PaletteResultButton
+										key={`sender:${row.address}`}
+										id={domId}
+										active={isActive}
+										index={idx}
+										onActivate={activate}
+									>
+										<SenderAvatar sender={row.address} size={18} />
+										<span className="min-w-0 flex-1 truncate">
+											{row.label}
+											<span className="mx-1.5 text-ink-4">·</span>
+											{row.address}
+										</span>
+									</PaletteResultButton>
+								);
+							}
+							return (
+								<PaletteResultButton
+									key={`att:${row.email.id}:${row.filename}`}
+									id={domId}
+									active={isActive}
+									index={idx}
+									onActivate={activate}
+								>
+									<PaperclipIcon size={14} className="shrink-0 text-ink-3" />
+									<span className="min-w-0 flex-1 truncate">
+										{row.filename}
+										<span className="mx-1.5 text-ink-4">·</span>
+										{senderLabelOf(row.email.sender)}
+									</span>
+								</PaletteResultButton>
+							);
+						})
 						)}
 					</div>
 				</DialogPrimitive.Content>

@@ -193,3 +193,39 @@ test("handles a bodyless upstream response without an uncaught exception", async
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test("allowFakeIpResolutions: hostname fetch bypasses the fake-IP blocklist", async () => {
+  const seen: string[] = [];
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const proxy = new RemoteImageProxy({
+    allowFakeIpResolutions: true,
+    resolveHostname: async () => ["198.18.0.8"],
+    fetcher: (async (url: URL | RequestInfo) => {
+      seen.push(String(url));
+      return new Response(new Uint8Array(png), { status: 200, headers: { "Content-Type": "image/png" } });
+    }) as typeof fetch,
+  });
+
+  const result = await proxy.fetchImage("https://images.example.com/banner");
+  assert.deepEqual(new Uint8Array(result.bytes), new Uint8Array(png));
+  // Fetched by hostname (proxy routes it), not pinned to the fake-IP.
+  assert.deepEqual(seen, ["https://images.example.com/banner"]);
+});
+
+test("allowFakeIpResolutions still blocks literal fake-IP targets", async () => {
+  let requested = false;
+  const proxy = new RemoteImageProxy({
+    allowFakeIpResolutions: true,
+    resolveHostname: async () => ["198.18.0.8"],
+    fetcher: (async () => {
+      requested = true;
+      return new Response();
+    }) as typeof fetch,
+  });
+
+  await assert.rejects(
+    () => proxy.fetchImage("https://198.18.0.99/pixel.png"),
+    (error: unknown) => error instanceof RemoteImageError && error.code === "REMOTE_IMAGE_ADDRESS_BLOCKED",
+  );
+  assert.equal(requested, false);
+});
