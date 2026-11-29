@@ -313,6 +313,31 @@ describe("MessageListView", () => {
 		expect(screen.queryByTestId("home-inbox-zero")).not.toBeInTheDocument();
 	});
 
+	it("keeps paging when home zones are empty so a fully-read page cannot fake inbox zero", async () => {
+		// First page all read + more pages exist: home must auto-fetch until an
+		// unread mail renders or the folder exhausts (review P2: the zero state
+		// lied and scrolling couldn't even start).
+		const fetchNextPage = vi.fn();
+		renderMessageList(
+			[makeEmail("read-1", { read: true }), makeEmail("read-2", { read: true })],
+			"/",
+			{},
+			{ hasNextPage: true, fetchNextPage, isFetchingNextPage: false },
+		);
+		await waitFor(() => {
+			expect(fetchNextPage).toHaveBeenCalled();
+		});
+	});
+
+	it("does not apply home zone grouping to search results (read matches stay visible)", () => {
+		renderMessageList(
+			[makeEmail("read-hit", { read: true, subject: "已读但命中" })],
+			"/?q=%E5%91%BD%E4%B8%AD",
+		);
+		expect(screen.getByTestId("mail-item")).toBeInTheDocument();
+		expect(screen.queryByTestId("home-inbox-zero")).not.toBeInTheDocument();
+	});
+
 	it("aggregates unread mail from server-filed folders into one honest line", async () => {
 		foldersMock.mockReturnValue([
 			{ id: "inbox", name: "收件箱", unreadCount: 0 },
