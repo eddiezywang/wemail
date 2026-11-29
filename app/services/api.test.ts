@@ -342,6 +342,48 @@ describe("api.syncMail", () => {
 		expect(canonicalBridge.mailCore.refreshMail).toHaveBeenCalledWith("acct-1");
 	});
 
+	test("account-unavailable with expired credentials throws MAIL_CREDENTIAL_INVALID so the password dialog opens", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(JSON.stringify({ account: { id: "acct-1" } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			}),
+		);
+		vi.mocked(canonicalBridge.mailCore.refreshMail).mockResolvedValueOnce({
+			status: "account-unavailable",
+			accountId: "acct-1",
+		});
+		Object.assign(canonicalBridge.mailCore, {
+			health: vi.fn(async () => ({
+				accountRuntime: { state: "credential-required", accountId: "acct-1" },
+			})),
+		});
+
+		await expect(api.refreshMail()).rejects.toMatchObject({
+			name: "MAIL_CREDENTIAL_INVALID",
+		});
+	});
+
+	test("account-unavailable without credential state stays a 503 service error", async () => {
+		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+			new Response(JSON.stringify({ account: { id: "acct-1" } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			}),
+		);
+		vi.mocked(canonicalBridge.mailCore.refreshMail).mockResolvedValueOnce({
+			status: "account-unavailable",
+			accountId: "acct-1",
+		});
+		Object.assign(canonicalBridge.mailCore, {
+			health: vi.fn(async () => ({
+				accountRuntime: { state: "stopped", accountId: "acct-1" },
+			})),
+		});
+
+		await expect(api.refreshMail()).rejects.toMatchObject({ status: 503 });
+	});
+
 	test("surfaces Mail Core sync failures without an HTTP fallback", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			new Response(JSON.stringify({ account: { id: "acct-1" } }), {
