@@ -51,6 +51,28 @@ function syncDirectory(from, to) {
     }
   } else { fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(from, to, { recursive: true, force: true }); }
 }
+/**
+ * electron-builder strips unused Chromium locale files during its pack phase,
+ * but --prepackaged skips that phase, so win-unpacked keeps all 55 .pak files
+ * (~47 MB). Apply pkg.build.electronLanguages here so the installer and the
+ * unpacked dir stay consistent with the macOS (standard-flow) build.
+ */
+function pruneElectronLocales(outDir) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const wanted = Array.isArray(pkg.build?.electronLanguages) ? pkg.build.electronLanguages : [];
+  if (wanted.length === 0) return;
+  const localesDir = path.join(outDir, "locales");
+  if (!fs.existsSync(localesDir)) return;
+  let removed = 0;
+  for (const entry of fs.readdirSync(localesDir)) {
+    if (!entry.endsWith(".pak")) continue;
+    if (wanted.includes(path.basename(entry, ".pak"))) continue;
+    fs.rmSync(path.join(localesDir, entry), { force: true });
+    removed += 1;
+  }
+  console.log(`[package] locales: kept ${wanted.join(", ")} (${removed} removed)`);
+}
+
 function newestMtime(p) {
   return newestProductionMtime(root, p);
 }
@@ -201,6 +223,7 @@ function verify() {
   const moduleBytes=assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   const appBytes=assertPackagedAppSize(appDir);
   console.log(`[package] packaged app: ${formatBytes(appBytes)} (node_modules ${formatBytes(moduleBytes)})`);
+  pruneElectronLocales(outDir);
 }
 const delay=(ms)=>new Promise((r)=>setTimeout(r,ms));
 async function smoke() { if (process.platform!=="win32") return; const child=spawn(exePath,[],{cwd:outDir,stdio:"ignore"}); let exited=false; child.once("exit",()=>{exited=true;}); await delay(5000); if(exited) throw new Error("packaged app exited early"); spawnSync("taskkill.exe",["/PID",String(child.pid),"/T","/F"],{stdio:"ignore"}); }
@@ -235,6 +258,7 @@ function installer() {
   const artifactName = `WeMail-${pkg.version}-x64`;
   const installerPath=path.join(root,"dist",`${artifactName}.exe`);
   const blockMapPath=`${installerPath}.blockmap`;
+  pruneElectronLocales(outDir); // idempotent; covers --installer-only on an old unpacked dir
   assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   assertPackagedAppSize(appDir);
   const cacheRoot=ensureDesktopBuildCacheRoot({root});
