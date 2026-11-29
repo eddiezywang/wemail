@@ -58,16 +58,18 @@ vi.mock("~/components/wemail/ManageSmartTagDialog", () => ({
 	ManageSmartTagDialog: () => null,
 }));
 
-vi.mock("~/hooks/useUIStore", () => ({
-	useUIStore: () => ({
+vi.mock("~/hooks/useUIStore", () => {
+	const state = {
 		startCompose: vi.fn(),
 		closeSidebar: vi.fn(),
 		openSettings: vi.fn(),
 		isCreateTagDialogOpen: false,
 		openCreateTagDialog: vi.fn(),
 		closeCreateTagDialog: vi.fn(),
-	}),
-}));
+	};
+	// zustand selector call style: useUIStore((s) => s.closeSidebar)
+	return { useUIStore: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state) };
+});
 
 import { useCurrentAccount } from "~/queries/currentAccount";
 import { useFolders } from "~/queries/folders";

@@ -75,7 +75,7 @@ interface SummaryRow {
   is_flagged: bigint;
   flags_bits: bigint;
   folder_path: string | null;
-  snoozed_until_ms?: bigint | null;
+  snoozed_until_ms: bigint | null;
 }
 
 interface DraftRow {
@@ -769,6 +769,7 @@ export class MailDatabaseQueryRepository {
         messages.has_attachments,
         messages.is_seen,
         messages.is_flagged,
+        messages.snoozed_until_ms,
         COALESCE((SELECT flags_bits FROM mail_message_instances WHERE id = messages.primary_instance_id), 0) AS flags_bits,
         folders.remote_path AS folder_path
       FROM mail_messages messages
