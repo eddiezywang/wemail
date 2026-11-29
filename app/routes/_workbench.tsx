@@ -1102,6 +1102,24 @@ export function MessageListView({
 		[],
 	);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+	const homeGrouping = folder === Folders.INBOX;
+	const virtualMailLayout = useMemo(
+		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
+			grouping: homeGrouping ? "zone" : "date",
+			greeting: homeGrouping,
+		}),
+		[emails, collapsedBuckets, selectedEmailId, homeGrouping],
+	);
+	// Select-all must cover exactly what the list renders: zone grouping hides
+	// read mail on home and collapsed buckets hide their rows, so selecting the
+	// raw `emails` array would batch-act on messages the user never saw.
+	const selectableMailIds = useMemo(
+		() => virtualMailLayout.rows.flatMap((row) => (row.kind === "mail" ? [row.email.id] : [])),
+		[virtualMailLayout],
+	);
+	const selectAllVisible = useCallback(() => {
+		setSelectedIds(new Set(selectableMailIds));
+	}, [selectableMailIds]);
 	useEffect(() => {
 		const visibleIds = new Set(emails.map((email) => email.id));
 		setSelectedIds((current) => {
@@ -1117,9 +1135,6 @@ export function MessageListView({
 			return selected;
 		});
 	}, []);
-	const selectAllVisible = useCallback(() => {
-		setSelectedIds(new Set(emails.map((email) => email.id)));
-	}, [emails]);
 	const clearSelected = useCallback(() => setSelectedIds(new Set()), []);
 	const toggleBucket = useCallback((key: string) => {
 		setCollapsedBuckets((current) => {
@@ -1246,7 +1261,6 @@ export function MessageListView({
 			});
 		});
 	}, [query]);
-	const homeGrouping = folder === Folders.INBOX;
 	// reference-consistent honesty line: server-filed folders (银行/广告邮件/custom) hold
 	// unread mail the inbox-scoped home zones never see. Aggregate as one quiet
 	// line; chips navigate — home still zeroes, but stops playing dead.
@@ -1265,13 +1279,6 @@ export function MessageListView({
 				.sort((a, b) => b.unreadCount - a.unreadCount)
 				.slice(0, 3),
 		[folders],
-	);
-	const virtualMailLayout = useMemo(
-		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
-			grouping: homeGrouping ? "zone" : "date",
-			greeting: homeGrouping,
-		}),
-		[emails, collapsedBuckets, selectedEmailId, homeGrouping],
 	);
 	const visibleVirtualRows = useMemo(() => {
 		const overscan = 240;
@@ -1916,15 +1923,15 @@ export function MessageListView({
 				>
 					<button
 						type="button"
-						onClick={selectedIds.size === emails.length ? clearSelected : selectAllVisible}
+						onClick={selectedIds.size === selectableMailIds.length && selectableMailIds.length > 0 ? clearSelected : selectAllVisible}
 						className="mr-1 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-control font-medium text-ink-2 transition-colors hover:bg-paper-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						aria-pressed={selectedIds.size === emails.length}
+						aria-pressed={selectedIds.size === selectableMailIds.length && selectableMailIds.length > 0}
 					>
 						<span
 							aria-hidden
-							className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm border ${selectedIds.size === emails.length && emails.length > 0 ? "border-coral bg-coral" : "border-edge-2 bg-paper-2"}`}
+							className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm border ${selectedIds.size === selectableMailIds.length && selectableMailIds.length > 0 ? "border-coral bg-coral" : "border-edge-2 bg-paper-2"}`}
 						>
-							{selectedIds.size === emails.length && emails.length > 0 ? <span className="h-1.5 w-1.5 rounded-sm bg-paper-2" /> : null}
+							{selectedIds.size === selectableMailIds.length && selectableMailIds.length > 0 ? <span className="h-1.5 w-1.5 rounded-sm bg-paper-2" /> : null}
 						</span>
 						<span>{selectedIds.size} 封已选</span>
 					</button>
