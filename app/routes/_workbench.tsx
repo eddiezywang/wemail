@@ -493,7 +493,12 @@ function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zo
 					</span>
 				) : null}
 			</p>
-			<p className={active.length === 0 ? "hidden" : "mt-1 flex flex-wrap items-center text-ui text-ink-2"}>
+			{active.length === 0 ? (
+				<p className="mt-1 text-ui text-ink-3" data-testid="home-inbox-zero">
+					全部处理完了，今天很清净。
+				</p>
+			) : (
+			<p className="mt-1 flex flex-wrap items-center text-ui text-ink-2">
 				你有
 				{active.map((z, i) => (
 					<span key={z.key} className="inline-flex items-center">
@@ -513,6 +518,7 @@ function HomeGreeting({ accountName, zones, syncing }: { accountName: string; zo
 				))}
 				。
 			</p>
+			)}
 		</div>
 	);
 }
@@ -1998,7 +2004,7 @@ export function MessageListView({
 							>
 								加载更多失败，点击重试
 							</button>
-						) : !query.hasNextPage ? (
+						) : !query.hasNextPage && !homeGrouping ? (
 							<div
 								className="absolute left-0 right-0 flex items-center justify-center py-4 text-xs text-ink-3"
 								style={{ top: virtualMailLayout.totalHeight }}
