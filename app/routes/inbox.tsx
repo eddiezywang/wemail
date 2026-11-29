@@ -60,6 +60,6 @@ export default function InboxRoute() {
 		} as unknown as typeof emailsQuery;
 	}, [q, emailsQuery, searchQuery]);
 
-	return <MessageListView folder={folder} query={query} showCategoryTabs
+	return <MessageListView folder={folder} query={query}
 		markAllReadParams={!q ? { folder, ...filterParams, ...(category && category !== "all" ? { category } : {}) } : undefined} />;
 }

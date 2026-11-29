@@ -701,7 +701,7 @@ export function layoutVirtualMailRows(
  * primitive. Selection is owned by the UI store so navigating between
  * routes preserves panel state.
  *
- * Inbox category tabs are backend-driven via {@link useListCategories}.
+ * All-mail category tabs are backend-driven via {@link useListCategories}.
  * Route hosts opt into the strip explicitly; other mail views use their
  * title and sidebar selection as the sole navigation context.
  */
@@ -1782,6 +1782,23 @@ export function MessageListView({
 								<XIcon size={13} weight="bold" />
 							</button>
 						) : null}
+						{/* Fog-orthodox key affordance: the shortcut lives on the surface
+							that triggers it — no separate docs (analysis §键位可视化). */}
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<button
+									type="button"
+									aria-label="打开命令面板 (Ctrl K)"
+									data-testid="open-command-palette-hint"
+									onClick={() => useUIStore.getState().toggleCommandPalette()}
+									className="mr-0.5 inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-1.5 text-ink-4 transition-colors duration-150 hover:bg-paper-4 hover:text-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+								>
+									<span className="rounded-sm border border-edge-2 bg-paper-2 px-1 text-[10px] leading-4">Ctrl</span>
+									<span className="rounded-sm border border-edge-2 bg-paper-2 px-1 text-[10px] leading-4">K</span>
+								</button>
+							</TooltipTrigger>
+							<TooltipContent>命令面板：全局搜索、直达与命令</TooltipContent>
+						</Tooltip>
 					</form>
 					{scopeMenuOpen && (searchInput.trim() || scopePreviewQuery) ? (
 						<div
