@@ -222,4 +222,16 @@ describe("MailItem sender avatar", () => {
 			expect(screen.queryByTestId("mail-item-back-from-later")).toBeNull();
 		});
 	});
+	describe("showAvatar (内部模式无头像列)", () => {
+		it("hides the avatar column when showAvatar is false", () => {
+			render(<MailItem {...baseProps} showAvatar={false} />);
+			expect(screen.queryByTestId("sender-avatar")).toBeNull();
+			expect(screen.getByText("Alice")).toBeTruthy();
+		});
+
+		it("keeps the avatar by default", () => {
+			render(<MailItem {...baseProps} />);
+			expect(screen.getByTestId("sender-avatar")).toBeTruthy();
+		});
+	});
 });

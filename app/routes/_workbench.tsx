@@ -72,6 +72,8 @@ import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import EmptyState from "~/components/wemail/EmptyState";
 import { MailItem, type MailItemTag } from "~/components/wemail/MailItem";
 import { RollingNumber } from "~/components/wemail/RollingNumber";
+import { InboxZeroMoment } from "~/components/wemail/InboxZeroMoment";
+import { useMailMode } from "~/hooks/useMailMode";
 import SenderAvatar from "~/components/wemail/SenderAvatar";
 import { useSenderNameCache } from "~/hooks/useSenderNameCache";
 import MailContextMenu, { type MailMenuAnchor } from "~/components/wemail/MailContextMenu";
@@ -459,7 +461,8 @@ function bucketEmailsByDate(emails: Email[]): DateBucket[] {
 type VirtualMailRow =
 	| { kind: "header"; key: string; bucketKey: string; label: string; count: number; top: number; height: number; collapsed: boolean }
 	| { kind: "greeting"; key: string; top: number; height: number; zones: ZoneSummary[] }
-	| { kind: "mail"; key: string; email: Email; top: number; height: number };
+	| { kind: "mail"; key: string; email: Email; top: number; height: number }
+	| { kind: "mail-group"; key: string; email: Email; label: string; count: number; top: number; height: number };
 
 const DATE_HEADER_HEIGHT = 44;
 const MAIL_ROW_COMPACT_HEIGHT = 48;
@@ -480,7 +483,7 @@ const SEARCH_SCOPES: Array<{ value: string; label: string; icon: typeof Magnifyi
  */
 interface OtherFolderUnread { id: string; name: string; unreadCount: number }
 
-function HomeGreeting({ accountName, zones, syncing, otherFolders = [] }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean; otherFolders?: OtherFolderUnread[] }) {
+function HomeGreeting({ accountName, zones, syncing, otherFolders = [], internal = false }: { accountName: string; zones: ZoneSummary[]; syncing?: boolean; otherFolders?: OtherFolderUnread[]; internal?: boolean }) {
 	const hour = new Date().getHours();
 	const navigate = useNavigate();
 	const otherUnreadTotal = otherFolders.reduce((sum, f) => sum + f.unreadCount, 0);
@@ -508,13 +511,15 @@ function HomeGreeting({ accountName, zones, syncing, otherFolders = [] }: { acco
 					<span key={z.key} className="inline-flex items-center">
 						{i > 0 ? <span className="mx-1 text-ink-3">和</span> : null}
 						<span className="inline-flex items-center">
+{internal ? null : (
 							<span className="mr-1.5 inline-flex -space-x-1.5 translate-y-1 items-center align-middle">
 								{z.senders.map((s, j) => (
 									<SenderAvatar key={`${z.key}-${j}`} sender={s} size={18} className="ring-1 ring-paper-2" />
 								))}
 							</span>
+							)}
 							<span className="font-medium text-ink">
-								<RollingNumber value={z.count} />
+								{internal ? z.count : <RollingNumber value={z.count} />}
 							</span>
 							<span className="mx-0.5">{z.unit}</span>
 						</span>
@@ -620,11 +625,26 @@ function bucketEmailsByZone(emails: Email[]): DateBucket[] {
 	return HOME_ZONES.map((z) => buckets.get(z.key)!).filter((b) => b.emails.length > 0);
 }
 
+// 内部模式通知聚合：主题在「，/:/、」处截断为前缀，同发件人同前缀 ≥3 封折叠。
+function internalGroupPrefix(subject: string): string {
+	const stripped = subject.replace(/^(?:re|fw|fwd|回复|转发)\s*[:：]\s*/i, "");
+	const cut = stripped.search(/[,，:：]/);
+	const prefix = (cut >= 0 ? stripped.slice(0, cut) : stripped).trim();
+	return prefix || stripped.trim();
+}
+
+function internalGroupKey(email: Email): string | null {
+	const sender = (email.sender ?? "").trim().toLowerCase();
+	const prefix = internalGroupPrefix(email.subject ?? "");
+	if (!sender || !prefix) return null;
+	return `${sender}|${prefix}`;
+}
+
 export function layoutVirtualMailRows(
 	emails: Email[],
 	collapsedBuckets: ReadonlySet<string>,
 	detailOpen: boolean,
-	opts?: { grouping?: "date" | "zone"; greeting?: boolean },
+	opts?: { grouping?: "date" | "zone"; greeting?: boolean; internalMode?: boolean },
 ) {
 	const rows: VirtualMailRow[] = [];
 	let top = 0;
@@ -652,6 +672,34 @@ export function layoutVirtualMailRows(
 		});
 		top += DATE_HEADER_HEIGHT;
 		if (collapsedBuckets.has(bucket.key)) continue;
+		// 内部模式：系统通知按「发件人 + 主题前缀」聚合（≥3 封折叠为一条 ×N 摘要行，点击跳「所有邮件」按前缀搜索）。
+		if (opts?.internalMode && bucket.key === "zone:notifications") {
+			const groups = new Map<string, { count: number; first: number }>();
+			bucket.emails.forEach((email, i) => {
+				const k = internalGroupKey(email);
+				if (!k) return;
+				const g = groups.get(k) ?? { count: 0, first: i };
+				g.count += 1;
+				groups.set(k, g);
+			});
+			const collapsedGroups = new Set([...groups.entries()].filter(([, g]) => g.count >= 3).map(([k]) => k));
+			const pushedGroups = new Set<string>();
+			for (const email of bucket.emails) {
+				const k = internalGroupKey(email);
+				if (k && collapsedGroups.has(k)) {
+					if (pushedGroups.has(k)) continue;
+					pushedGroups.add(k);
+					const height = mailRowHeight(detailOpen);
+					rows.push({ kind: "mail-group", key: `group:${email.id}`, email, label: internalGroupPrefix(email.subject ?? ""), count: groups.get(k)!.count, top, height });
+					top += height;
+					continue;
+				}
+				const height = mailRowHeight(detailOpen);
+				rows.push({ kind: "mail", key: email.id, email, top, height });
+				top += height;
+			}
+			continue;
+		}
 		// 对标 Reading 按月归档（分析文档 5.B-14）：待读区跨月时插入月份子头，
 		// 单月不加噪；折叠键带月份后缀，与现有 collapse 机制共用。
 		if (opts?.grouping === "zone" && bucket.key === "zone:reading") {
@@ -1103,6 +1151,7 @@ export function MessageListView({
 	);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 	const homeGrouping = folder === Folders.INBOX && !urlQuery;
+	const { internal } = useMailMode();
 	// Home zones render unread mail only. If the loaded pages hold no unread at
 	// all, keep fetching until an unread mail shows up or the folder exhausts —
 	// otherwise a fully-read first page fakes "inbox zero" and scrolling can't
@@ -1111,6 +1160,7 @@ export function MessageListView({
 		() => layoutVirtualMailRows(emails, collapsedBuckets, selectedEmailId !== null, {
 			grouping: homeGrouping ? "zone" : "date",
 			greeting: homeGrouping,
+			internalMode: internal,
 		}),
 		[emails, collapsedBuckets, selectedEmailId, homeGrouping],
 	);
@@ -2013,7 +2063,7 @@ export function MessageListView({
 								style={{ top: row.top, height: row.height }}
 								data-testid="home-greeting"
 							>
-								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} otherFolders={otherUnreadFolders} />
+								<HomeGreeting zones={row.zones} accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} syncing={isRefreshing} otherFolders={otherUnreadFolders} internal={internal} />
 							</div>
 						) : row.kind === "header" ? (
 							<div
@@ -2032,6 +2082,13 @@ export function MessageListView({
 									<span>{row.label}</span>
 									<span className="font-normal text-ink-4">{row.count}</span>
 								</button>
+							</div>
+						) : row.kind === "mail-group" ? (
+							<div key={row.key} className="absolute left-0 right-0 flex cursor-pointer items-center gap-2.5 px-3 transition-colors duration-100 hover:bg-paper-2" style={{ top: row.top, height: row.height }} data-testid="mail-group-row" role="button" tabIndex={0} onClick={() => navigate(`/folder/all-mail?q=${encodeURIComponent(row.label)}`)}>
+								<span className="text-ui font-semibold text-ink">{senderDisplayNameCached(row.email, senderNames)}</span>
+								<span className="min-w-0 flex-1 truncate text-ui text-ink-2">{row.label}</span>
+								<span className="shrink-0 rounded-full bg-paper-3 px-2 py-0.5 text-meta text-ink-2">×{row.count}</span>
+								<span className="shrink-0 text-meta text-ink-4 tabular-nums">最新 {formatListDate(row.email.date)}</span>
 							</div>
 						) : (
 							<MailItem
@@ -2064,6 +2121,7 @@ export function MessageListView({
 								onToggleStar={toggleStar}
 								snoozedUntil={row.email.snoozedUntil}
 								onClick={handleSelectEmail}
+								showAvatar={!internal}
 								highlightTerms={highlightTerms}
 								tags={invoiceStatusTagForList(row.email, allowanceInvoice)}
 							/>
@@ -2115,6 +2173,8 @@ export function MessageListView({
 						]}
 						data-testid="search-empty-state"
 					/>
+				) : homeGrouping ? (
+					<InboxZeroMoment accountName={currentAccount?.account?.displayName ?? currentAccount?.account?.emailAddress ?? ""} otherFolders={otherUnreadFolders} syncing={isRefreshing} onOpenFolder={(id) => navigate(`/folder/${encodeURIComponent(id)}`)} />
 				) : (
 					<FolderEmptyState
 						folder={folder}

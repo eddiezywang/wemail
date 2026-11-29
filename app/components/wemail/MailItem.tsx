@@ -40,6 +40,8 @@ export interface MailItemProps {
 	/** Present-and-past ⇒ row renders the 稍后回来 label (对标 "Back from later"). */
 	snoozedUntil?: string;
 	unread?: boolean;
+	/** 内部模式关闭头像列（系统通知账号无品牌 icon）。 */
+	showAvatar?: boolean;
 	hasAttachment?: boolean;
 	aiStatus?: MailItemAIStatus;
 	tags?: MailItemTag[];
@@ -137,6 +139,7 @@ function MailItemBase({
 	highlightTerms,
 	date,
 	snoozedUntil,
+	showAvatar = true,
 	unread,
 	hasAttachment,
 	aiStatus = "none",
@@ -266,7 +269,9 @@ function MailItemBase({
 				</div>
 			) : null}
 			<div className="flex min-w-0 flex-1 items-center px-2 py-2.5 text-left">
-				<SenderAvatar sender={senderKey ?? sender} size={28} className="mr-2" />
+				{showAvatar ? (
+					<SenderAvatar sender={senderKey ?? sender} size={28} className="mr-2" />
+				) : null}
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<div className="flex min-w-0 items-center gap-2">
 						<span
@@ -408,6 +413,7 @@ function mailItemPropsEqual(prev: MailItemProps, next: MailItemProps): boolean {
 		prev.snippet === next.snippet &&
 		prev.date === next.date &&
 		prev.snoozedUntil === next.snoozedUntil &&
+		prev.showAvatar === next.showAvatar &&
 		prev.highlightTerms === next.highlightTerms &&
 		prev.style?.top === next.style?.top &&
 		prev.style?.height === next.style?.height &&
