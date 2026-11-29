@@ -354,7 +354,7 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 										aria-label={`账号 — ${displayName}`}
 										data-testid="sidebar-account-menu"
 									>
-										<SenderAvatar sender={currentAccount?.account?.emailAddress ?? displayName} size={compact ? 26 : 28} />
+										<SenderAvatar sender={currentAccount?.account?.emailAddress ?? displayName} displayName={displayName} size={compact ? 26 : 28} />
 										<span className={compact ? "sr-only" : "min-w-0 flex-1 text-left"}>
 											<span className="block truncate text-xs font-semibold text-ink">{displayName}</span>
 										</span>
@@ -374,7 +374,7 @@ export default function Sidebar({ compact: compactOverride }: { compact?: boolea
 								data-testid="sidebar-account-menu-content"
 							>
 								<div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-									<SenderAvatar sender={currentAccount?.account?.emailAddress ?? displayName} size={30} />
+									<SenderAvatar sender={currentAccount?.account?.emailAddress ?? displayName} displayName={displayName} size={30} />
 									<span className="min-w-0">
 										<span className="block truncate text-sm font-medium text-ink">{displayName}</span>
 										<span className="block truncate text-meta text-ink-3">{currentAccount?.account?.emailAddress ?? ""}</span>

@@ -104,15 +104,18 @@ export function useSenderLabel(sender: string): string {
 
 interface SenderAvatarProps {
 	sender: string;
+	/** Known display name (e.g. the account profile name) — wins over every
+	 * derivation; the identity hash still keys on the email address. */
+	displayName?: string;
 	size?: number;
 	className?: string;
 }
 
-export function SenderAvatar({ sender, size = 28, className }: SenderAvatarProps) {
+export function SenderAvatar({ sender, displayName: knownName, size = 28, className }: SenderAvatarProps) {
 	const address = senderAddress(sender);
 	const cachedName = useSenderNameCache((s) => s.names[address]);
 	const [from, to] = PALETTE[senderGradientKey(sender)];
-	const initial = senderInitial(sender, cachedName);
+	const initial = senderInitial(sender, cachedName ?? knownName);
 	return (
 		<span
 			aria-hidden
