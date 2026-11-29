@@ -74,6 +74,7 @@ interface SummaryRow {
   is_flagged: bigint;
   flags_bits: bigint;
   folder_path: string | null;
+  snoozed_until_ms?: bigint | null;
 }
 
 interface DraftRow {
