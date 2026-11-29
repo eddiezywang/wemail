@@ -586,10 +586,11 @@ function classifyInboxZone(email: Email): HomeZone {
 }
 
 function zoneIncludes(email: Email): boolean {
-	// 对标 semantics: handled notifications leave Home. Read notifications no
-	// longer count — they stay reachable via All Mail.
-	if (classifyInboxZone(email) === "notifications" && email.read !== false) return false;
-	return true;
+	// 对标 semantics: Home is the UNREAD triage surface — handled mail (read)
+	// leaves every zone, reachable via All Mail. Without this, read receipts
+	// pile up in 待读 forever on providers without an archive folder (163),
+	// where 完成 can only mark read.
+	return email.read === false;
 }
 
 function summarizeZones(emails: Email[]): ZoneSummary[] {

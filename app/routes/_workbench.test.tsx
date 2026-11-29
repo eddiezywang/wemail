@@ -272,15 +272,17 @@ describe("MessageListView", () => {
 		expect(refetch).toHaveBeenCalledTimes(1);
 	});
 
-	it("files receipts under 待读 and keeps notifications for status mail", () => {
+	it("files unread receipts under 待读, notifications for status mail, and drops read mail from every zone", () => {
 		renderMessageList([
-			makeEmail("receipt", { sender: "no_reply <no_reply@apple.com>", subject: "Apple 提供的收据", read: true }),
+			makeEmail("receipt", { sender: "no_reply <no_reply@apple.com>", subject: "Apple 提供的收据", read: false }),
 			makeEmail("alert", { sender: "noreply <noreply@icloud.com>", subject: "你的 iCloud 存储空间已满" }),
+			makeEmail("read-letter", { sender: "张三 <zhang@example.com>", subject: "已读的人来信", read: true }),
 		]);
-		// 收据 → 待读（即使发件人是 no_reply）；状态提醒 → 通知
+		// 未读收据 → 待读（即使发件人是 no_reply）；状态提醒 → 通知；已读 → 离开首页
 		expect(screen.getByText("篇待读")).toBeInTheDocument();
 		expect(screen.getByText("条通知")).toBeInTheDocument();
-		expect(screen.getAllByText("Apple 提供的收据").length).toBeGreaterThan(0);
+		expect(screen.queryByText("封来信")).not.toBeInTheDocument();
+		expect(screen.queryByTestId("home-inbox-zero")).not.toBeInTheDocument();
 	});
 
 	it("aggregates unread mail from server-filed folders into one honest line", async () => {
@@ -564,7 +566,7 @@ describe("MessageListView", () => {
 			configurable: true,
 			value: startViewTransition,
 		});
-		renderMessageList([makeEmail("msg-1", { read: true })]);
+		renderMessageList([makeEmail("msg-1")]);
 
 		await user.click(screen.getAllByText("Subject msg-1")[0]);
 
