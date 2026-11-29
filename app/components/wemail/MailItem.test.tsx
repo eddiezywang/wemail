@@ -183,10 +183,14 @@ describe("MailItem sender avatar", () => {
 		const { MailItem } = await import("./MailItem");
 		const { senderLabel } = await import("./SenderAvatar");
 		const { render, screen } = await import("@testing-library/react");
-		// pure helper contract
+		// pure helper contract: label and avatar initial share the domain brand
 		expect(senderLabel("noreply@em.openai.com")).toBe("openai.com");
 		expect(senderLabel("云上贵州 <icloud@example.com>")).toBe("云上贵州");
 		expect(senderLabel("no @ at all")).toBe("no @ at all");
+		const { senderInitial } = await import("./SenderAvatar");
+		expect(senderInitial("noreply_at_email_openai_com_x@privaterelay.appleid.com")).toBe("A");
+		expect(senderInitial("noreply@em.openai.com")).toBe("O");
+		expect(senderInitial("张三 <zhang@example.com>")).toBe("张");
 		const render1 = render(
 			<MailItem
 				id="c"
@@ -196,6 +200,7 @@ describe("MailItem sender avatar", () => {
 			/>,
 		);
 		expect(screen.getByTestId("mail-item")).toHaveTextContent("appleid.com");
+		expect(screen.getAllByTestId("sender-avatar")[0].textContent).toBe("A");
 		render1.unmount();
 	});
 
