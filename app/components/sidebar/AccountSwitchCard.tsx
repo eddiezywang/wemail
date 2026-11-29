@@ -63,7 +63,7 @@ export function AccountSwitchCard() {
 							transition-[opacity,transform] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none
 							${leaving ? "opacity-0 duration-[120ms]" : entered ? "opacity-100 translate-x-0 duration-200" : "opacity-0 -translate-x-2 duration-200"}`}
 					>
-						<SenderAvatar sender={previous.emailAddress || previous.name} size={30} />
+						<SenderAvatar sender={previous.emailAddress || previous.name} displayName={previous.name} size={30} />
 						<span className="min-w-0">
 							<span className="block truncate text-sm font-medium text-ink">{previous.name}</span>
 							<span className="block truncate text-meta text-ink-3">{previous.emailAddress}</span>
