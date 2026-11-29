@@ -23,8 +23,12 @@ describe("FaviconAvatar", () => {
 		expect(img.getAttribute("width")).toBe("18");
 	});
 
-	it("falls back to the gradient letter avatar on load error", () => {
+	it("steps s2 → direct favicon.ico → gradient letter on load errors", () => {
 		render(<FaviconAvatar sender="news@sspai.com" size={18} />);
+		expect(screen.getByTestId("favicon-avatar").getAttribute("data-stage")).toBe("s2");
+		fireEvent.error(screen.getByTestId("favicon-avatar"));
+		expect(screen.getByTestId("favicon-avatar").getAttribute("data-stage")).toBe("direct");
+		expect(screen.getByTestId("favicon-avatar").getAttribute("src")).toContain("https://sspai.com/favicon.ico");
 		fireEvent.error(screen.getByTestId("favicon-avatar"));
 		expect(screen.queryByTestId("favicon-avatar")).toBeNull();
 		expect(screen.getByTestId("sender-avatar")).toBeTruthy();

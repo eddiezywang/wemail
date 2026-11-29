@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { SenderAvatar } from "./SenderAvatar";
 
-/** Domains whose favicon failed this session — don't re-request them. */
+/** favicon 拉取阶段：s2 → 域名直连 favicon.ico → 渐变首字母。 */
+type Stage = "s2" | "direct" | "fallback";
+/** 完全失败的域名（两个源都 404）——本会话不再重试。 */
 const failedDomains = new Set<string>();
 
 /** sender ("Name <a@b.c>" or "a@b.c") → registrable domain for the favicon service. */
@@ -25,23 +27,32 @@ export function senderDomain(sender: string): string | null {
  */
 export function FaviconAvatar({ sender, size = 18, className }: { sender: string; size?: number; className?: string }) {
 	const domain = senderDomain(sender);
-	const [failed, setFailed] = useState(() => (domain ? failedDomains.has(domain) : true));
+	const [stage, setStage] = useState<Stage>(() => (domain && failedDomains.has(domain) ? "fallback" : "s2"));
 
-	if (!domain || failed) return <SenderAvatar sender={sender} size={size} className={className} />;
+	if (!domain || stage === "fallback") return <SenderAvatar sender={sender} size={size} className={className} />;
+
+	const src =
+		stage === "s2"
+			? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`
+			: `https://${domain}/favicon.ico`;
 
 	return (
 		<img
-			src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
+			src={src}
 			width={size}
 			height={size}
 			alt=""
 			loading="lazy"
 			data-testid="favicon-avatar"
 			data-domain={domain}
+			data-stage={stage}
 			className={`rounded-full object-cover ring-1 ring-paper-2 bg-paper-2 ${className ?? ""}`}
 			onError={() => {
-				failedDomains.add(domain);
-				setFailed(true);
+				if (stage === "s2") setStage("direct");
+				else {
+					failedDomains.add(domain);
+					setStage("fallback");
+				}
 			}}
 		/>
 	);
