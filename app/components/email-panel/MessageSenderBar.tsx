@@ -62,11 +62,14 @@ export default function MessageSenderBar({
 	const displayName = useSenderLabel(email.sender);
 	const rememberSenderName = useSenderNameCache((s) => s.remember);
 	// The detail fetch resolves the full display name; teach the list so its
-	// avatars/labels upgrade (reference-style progressive enrichment).
+	// avatars/labels upgrade (reference-style progressive enrichment). Bare addresses
+	// have nothing to teach — the domain label is derivable anywhere, storing
+	// it would pollute the cache (e.g. own phone-number address → "163.com").
 	useEffect(() => {
-		const addr = email.sender.match(/<([^>]+)>/)?.[1]?.trim() ?? (email.sender.includes("@") ? email.sender.trim() : "");
-		if (addr) rememberSenderName(addr.toLowerCase(), displayName);
-	}, [email.sender, displayName, rememberSenderName]);
+		const named = email.sender.match(/^\s*"?([^"<]+?)"?\s*</)?.[1]?.trim();
+		const addr = email.sender.match(/<([^>]+)>/)?.[1]?.trim();
+		if (named && addr) rememberSenderName(addr.toLowerCase(), named);
+	}, [email.sender, rememberSenderName]);
 	const hasMoreActions =
 		!!onReplyAll || !!onArchive || !!onDelete || !!onToggleRead || !!onViewSource || !!onViewAiText;
 
