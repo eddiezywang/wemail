@@ -13,6 +13,15 @@ import {
 	_clearAllCommandsForTesting,
 	registerCommand,
 } from "~/lib/commandPalette";
+import api from "~/services/api";
+import { useCurrentAccount } from "~/queries/currentAccount";
+
+vi.mock("~/services/api", () => ({
+	default: { searchEmails: vi.fn(), getEmail: vi.fn() },
+}));
+vi.mock("~/queries/currentAccount", () => ({
+	useCurrentAccount: () => ({ data: { account: { id: "acct-1" } } }),
+}));
 
 function renderPalette(ui: React.ReactElement) {
 	const client = new QueryClient({
@@ -35,6 +44,35 @@ describe("CommandPalette", () => {
 	afterEach(() => {
 		_clearAllCommandsForTesting();
 		useUIStore.setState({ isCommandPaletteOpen: false });
+	});
+
+	it("queries mail groups by keyword (params.query) and resolves attachment filenames from details", async () => {
+		// Integration contract: searchDesktopEmails reads params.query (not "q"),
+		// and search summaries carry no attachment names — the palette must
+		// fetch details to name attachments.
+		vi.mocked(api.searchEmails).mockImplementation((async (_mailboxId: string, params: Record<string, string>) => {
+			expect(params.query).toBe("发票");
+			return { emails: [{ id: "mail-att-1", sender: "Bill <billing@corp.com>", subject: "月度账单", attachments: [] }], totalCount: 1, unreadCount: 0, hasMore: false, nextCursor: undefined };
+		}) as never);
+		vi.mocked(api.getEmail).mockResolvedValue({
+			id: "mail-att-1",
+			sender: "Bill <billing@corp.com>",
+			subject: "月度账单",
+			attachments: [{ id: "a1", filename: "发票-2026.pdf", size: 1024, contentType: "application/pdf" }],
+		} as never);
+
+		renderPalette(<CommandPalette />);
+		fireEvent.change(screen.getByTestId("command-palette-input"), {
+			target: { value: "发票" },
+		});
+		expect(await screen.findByText(/发票-2026.pdf/)).toBeInTheDocument();
+		expect(vi.mocked(api.getEmail)).toHaveBeenCalledWith("acct-1", "mail-att-1", expect.anything());
+		const searchCalls = vi.mocked(api.searchEmails).mock.calls;
+		expect(searchCalls.length).toBeGreaterThan(0);
+		for (const call of searchCalls) {
+			expect(call[1].query).toBe("发票");
+			expect(call[1].q).toBeUndefined();
+		}
 	});
 
 	it("runs the command for the clicked row", async () => {
