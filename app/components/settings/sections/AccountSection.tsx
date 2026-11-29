@@ -25,6 +25,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { getUserFacingError } from "~/lib/user-facing-error";
 import api, { type AccountCurrentResponse } from "~/services/api";
+import SenderAvatar from "~/components/wemail/SenderAvatar";
 import { SettingsSectionTitle } from "../SettingsSectionTitle";
 import { AiUsageSection } from "./AiUsageSection";
 
@@ -40,16 +41,6 @@ interface AccountSectionProps {
 	}>;
 	onChangeMailbox?: () => void;
 	isChangingMailbox?: boolean;
-}
-
-function initialOf(value: string | undefined): string {
-	if (!value) return "?";
-	const trimmed = value.trim();
-	if (!trimmed) return "?";
-	const codePoint = trimmed.codePointAt(0);
-	return codePoint
-		? String.fromCodePoint(codePoint).toUpperCase()
-		: trimmed[0]!.toUpperCase();
 }
 
 export function AccountSection({
@@ -106,12 +97,12 @@ export function AccountSection({
 						当前邮箱
 					</h3>
 					<div className="flex items-center gap-3 rounded-xl border border-edge bg-paper-2 px-4 py-4">
-						<span
-							aria-hidden
-							className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coral text-paper text-sm font-semibold"
-						>
-							{initialOf(draftDisplayName || email)}
-						</span>
+						{/* Same avatar component as the sidebar/popover: one identity, one look. */}
+						<SenderAvatar
+							sender={email}
+							displayName={draftDisplayName || email}
+							size={40}
+						/>
 						<div className="min-w-0 flex-1">
 							<div className="truncate text-sm font-semibold text-ink">
 								{draftDisplayName || email.split("@")[0]}
