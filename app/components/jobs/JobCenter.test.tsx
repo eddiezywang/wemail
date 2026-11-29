@@ -105,4 +105,38 @@ describe("JobCenter", () => {
 		expect(onOpen).toHaveBeenCalledTimes(1);
 		expect(screen.queryByTestId("job-center-card")).not.toBeInTheDocument();
 	});
+
+	it("done cards without onOpen fade themselves out (receipt, not squatter)", () => {
+		vi.useFakeTimers();
+		try {
+			render(<JobCenter />);
+			act(() => {
+				useJobStore.getState().upsertJob({ id: "j1", title: "正在标记全部已读", progress: {} });
+				useJobStore.getState().completeJob("j1", "已标为已读 5 封");
+			});
+			// still there right after completing
+			expect(screen.getByTestId("job-center-card")).toBeInTheDocument();
+			act(() => {
+				vi.advanceTimersByTime(3600);
+			});
+			// faded (140ms exit) and gone from the store
+			act(() => {
+				vi.advanceTimersByTime(200);
+			});
+			expect(screen.queryByTestId("job-center-card")).not.toBeInTheDocument();
+			expect(useJobStore.getState().jobs["j1"]).toBeUndefined();
+
+			// a card WITH onOpen is a follow-up surface, not a receipt: it stays
+			act(() => {
+				useJobStore.getState().upsertJob({ id: "j2", title: "任务", progress: {}, onOpen: () => {} });
+				useJobStore.getState().completeJob("j2", "完成");
+			});
+			act(() => {
+				vi.advanceTimersByTime(6000);
+			});
+			expect(screen.getByTestId("job-center-card")).toBeInTheDocument();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
