@@ -51,6 +51,27 @@ function syncDirectory(from, to) {
     }
   } else { fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(from, to, { recursive: true, force: true }); }
 }
+/**
+ * electron-builder strips unused Chromium locale files during its pack phase,
+ * but --prepackaged skips that phase, so win-unpacked keeps all 55 .pak files
+ * (~47 MB). Apply pkg.build.electronLanguages here so the installer and the
+ * unpacked dir stay consistent with the macOS (standard-flow) build.
+ */
+function pruneElectronLocales(outDir, languages) {
+  const wanted = Array.isArray(languages) ? languages : [];
+  if (wanted.length === 0) return;
+  const localesDir = path.join(outDir, "locales");
+  if (!fs.existsSync(localesDir)) return;
+  let removed = 0;
+  for (const entry of fs.readdirSync(localesDir)) {
+    if (!entry.endsWith(".pak")) continue;
+    if (wanted.includes(path.basename(entry, ".pak"))) continue;
+    fs.rmSync(path.join(localesDir, entry), { force: true });
+    removed += 1;
+  }
+  console.log(`[package] locales: kept ${wanted.join(", ")} (${removed} removed)`);
+}
+
 function newestMtime(p) {
   return newestProductionMtime(root, p);
 }
@@ -235,6 +256,7 @@ function installer() {
   const artifactName = `WeMail-${pkg.version}-x64`;
   const installerPath=path.join(root,"dist",`${artifactName}.exe`);
   const blockMapPath=`${installerPath}.blockmap`;
+  pruneElectronLocales(outDir, pkg.build?.electronLanguages);
   assertRuntimePackagePolicy(path.join(appDir,"node_modules"));
   assertPackagedAppSize(appDir);
   const cacheRoot=ensureDesktopBuildCacheRoot({root});
