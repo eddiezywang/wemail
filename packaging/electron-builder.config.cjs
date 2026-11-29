@@ -39,7 +39,19 @@ module.exports = {
     "!docs/**",
     "!scripts/**",
     "!docker/**",
+    // Runtime never reads these from node_modules: source TypeScript, type
+    // declarations, READMEs and package docs/tests. ~17 MB uncompressed.
+    "!**/node_modules/**/*.{ts,md,markdown,flow}",
+    "!**/node_modules/**/{test,tests,__tests__,docs,example,examples,benchmark,benchmarks}/**",
+    // echarts ships both an ESM source tree (lib/) and the bundled dist/;
+    // only dist/ is loaded at runtime. Same for pdfjs-dist legacy builds.
+    "!**/node_modules/echarts/lib/**",
+    "!**/node_modules/echarts/types/**",
+    "!**/node_modules/pdfjs-dist/legacy/**",
   ],
+  // Chromium UI strings (context menus, scrollbars…): the app ships zh-CN and
+  // en-US only. 55 locale files → 2 saves ~45 MB.
+  electronLanguages: ["zh-CN", "en-US"],
   extraResources: [
     { from: "licenses/third-party", to: "licenses/third-party" },
     { from: "LICENSE", to: "licenses/LICENSE" },
