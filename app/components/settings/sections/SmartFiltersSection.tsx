@@ -164,7 +164,7 @@ export function SmartFiltersSection() {
 		<div className="space-y-4">
 			<div className="flex items-start justify-between gap-3">
 				<div>
-					<h2 className="text-base font-semibold text-ink mb-1">自动化规则</h2>
+					<h2 className="text-title font-semibold text-ink mb-1">自动化规则</h2>
 					<p className="text-xs text-ink-3">
 						规则会按条件匹配邮件并执行动作。试运行只统计命中条数，不会修改任何邮件。
 					</p>

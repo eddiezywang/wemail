@@ -34,7 +34,7 @@ export function ComposeSection({ account: accountOverride }: ComposeSectionProps
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">签名</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">签名</h2>
 				<p className="text-xs text-ink-3">设置当前邮箱的默认签名，写信时仍可逐封修改。</p>
 			</div>
 

@@ -102,7 +102,7 @@ export function WritingStyleSection() {
 		<div className="space-y-4">
 			<div className="flex items-start justify-between gap-3">
 				<div>
-					<h2 className="text-base font-semibold text-ink mb-1">写作风格</h2>
+					<h2 className="text-title font-semibold text-ink mb-1">写作风格</h2>
 					<p className="text-xs text-ink-3">
 						为 AI 撰写定义可复用的风格。撰写时可在 AI 输入栏切换。
 					</p>

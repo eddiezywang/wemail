@@ -158,7 +158,7 @@ export function AiUsageSection({ accountId }: { accountId?: string }) {
 							className="relative h-[132px] w-[132px] rounded-full shadow-[inset_0_0_0_1px_var(--color-edge-3)]"
 							style={chartStyle}
 						>
-							<div className="absolute inset-[11px] flex flex-col items-center justify-center rounded-full bg-paper-2">
+							<div className="absolute inset-3 flex flex-col items-center justify-center rounded-full bg-paper-2">
 								<strong className="font-mono-meta text-xl font-semibold tracking-tight text-ink tabular-nums">
 									{formatCompact(totalTokens)}
 								</strong>

@@ -18,6 +18,7 @@ import {
 	DEFAULT_TODO_MANAGEMENT_PROMPT,
 	TODO_PROMPT_MAX_LENGTH,
 } from "../../../../shared/wemail/settings";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 import { AgentLearningPreferences } from "./AgentLearningPreferences";
 
 type ResponseStyle = "concise" | "balanced" | "detailed";
@@ -88,7 +89,7 @@ export function AiProfileSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">个性化</h2>
+				<SettingsSectionTitle className="mb-1">个性化</SettingsSectionTitle>
 				<p className="text-xs text-ink-3">
 					设置 WeMail 的回答风格、语言和其他个人偏好。
 				</p>

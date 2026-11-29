@@ -39,6 +39,7 @@ import {
 	useIntegrationStatus,
 } from "~/queries/integrationStatus";
 import api from "~/services/api";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 
 const BOT_ENTRIES: Array<{ id: IntegrationConnectionId; label: string; short: string }> = [
 	{ id: "feishu", label: "飞书", short: "FS" },
@@ -71,7 +72,7 @@ export function ConnectionsSection({
 		>
 			<header className="shrink-0">
 				<div className="flex items-baseline gap-3">
-					<h2 className="font-serif-display text-lg font-semibold text-ink">连接</h2>
+					<SettingsSectionTitle>连接</SettingsSectionTitle>
 					<p className="truncate text-xs text-ink-4">机器人、主人与消息链路集中管理</p>
 				</div>
 			</header>
@@ -632,7 +633,7 @@ function ConnectionHeader({
 		<header className="shrink-0 border-b border-edge pb-3">
 			<div className="flex items-start justify-between gap-4">
 				<div className="min-w-0">
-					<h3 className="font-serif-display text-xl font-semibold leading-none text-ink">{title}</h3>
+					<h3 className="text-base font-semibold text-ink">{title}</h3>
 					<p className="mt-1.5 truncate text-xs text-ink-3">{description}</p>
 				</div>
 				<div className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${observation?.state === "connected" ? "bg-green-bg text-green" : "bg-paper-3 text-ink-3"}`}>
@@ -1072,7 +1073,7 @@ function ProfileConsole({ profile, observation, onRefresh, onReconfigure }: { pr
 	} else {
 		const destinationCount = destinations.data?.destinations.length ?? 0;
 		body = (
-			<section className="flex min-h-[250px] flex-col gap-4 rounded-xl border border-edge bg-paper-2/40 p-5">
+			<section className="flex min-h-64 flex-col gap-4 rounded-xl border border-edge bg-paper-2/40 p-5">
 				<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
 					<div className="min-w-0">
 						<div className="truncate text-sm font-semibold text-ink">{profile.displayName}</div>

@@ -20,7 +20,7 @@ export function ComingSoonSection({
 	return (
 		<div className="space-y-4">
 			<div>
-				<h2 className="text-base font-semibold text-ink mb-1">{title}</h2>
+				<h2 className="text-title font-semibold text-ink mb-1">{title}</h2>
 				<p className="text-xs text-ink-3">{description}</p>
 			</div>
 			<div className="rounded-lg border border-edge border-dashed bg-paper-2 p-6 text-center">
