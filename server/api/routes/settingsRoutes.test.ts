@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { openOrCreateMailDatabase } from "../../wemail/database/Database.js";
 import { FileSecretStore } from "../../wemail/security/SecretStore.js";
 import { createSettingsApp } from "./settingsRoutes.js";
+import { scanLocalConfigs } from "../../wemail/settings/LocalConfigScan.js";
 import { AiUsageRepository } from "../../wemail/settings/AiUsageRepository.js";
 import type { LlmProvider } from "../../wemail/settings/LlmSettingsService.js";
 import { LearningSummaryService } from "../../wemail/personalization/LearningSummaryService.js";
@@ -1125,4 +1126,87 @@ test("GET /api/settings/learning-summaries requires accountId", async () => {
   const { app } = makeApp();
   const res = await app.request("/api/settings/learning-summaries");
   assert.equal(res.status, 400);
+});
+
+// --- Local AI tool config import ---
+
+test("POST /llm/scan-local-configs returns tools and endpoints without raw keys", async () => {
+  const { app, db, dir } = makeApp(undefined, {
+    scanLocalConfigs: () => ({
+      tools: [
+        { tool: "Codex", path: "~/.codex/config.toml", status: "found" },
+        { tool: "WorkBuddy", path: "~/.workbuddy/models.json", status: "missing" },
+      ],
+      endpoints: [
+        { id: "lc_1", baseUrl: "http://127.0.0.1:8989", sources: ["Codex"], hasKey: true, keyPreview: "sk-su••••1234", protocols: ["openai"], recommended: true },
+        { id: "lc_2", baseUrl: "http://127.0.0.1:3425", sources: ["ZCode"], hasKey: false, keyPreview: "key-in-env", protocols: ["anthropic"] },
+      ],
+    }),
+  });
+  try {
+    const res = await app.request("/api/settings/llm/scan-local-configs", { method: "POST" });
+    assert.equal(res.status, 200);
+    const body = await res.json() as { ok: boolean; tools: unknown[]; endpoints: Array<{ id: string; hasKey: boolean }> };
+    assert.equal(body.ok, true);
+    assert.equal(body.tools.length, 2);
+    assert.equal(body.endpoints.length, 2);
+    assert.ok(!JSON.stringify(body).includes("sk-supersecret"));
+    assert.ok(body.endpoints.every((endpoint) => !("key" in endpoint) && !("apiKey" in endpoint)));
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("discover-models and PUT /llm resolve localKeyRef without the key crossing the wire", async () => {
+  const secret = "sk-imported-secret-9876";
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "wemail-scan-route-"));
+  fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(home, ".claude", "settings.json"), JSON.stringify({
+    env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:8345", ANTHROPIC_AUTH_TOKEN: secret },
+  }));
+  const scanned = scanLocalConfigs({ home });
+  const endpoint = scanned.endpoints[0]!;
+  const seenAuth: string[] = [];
+  const { app, db, dir } = makeApp(undefined, {
+    llmModelFetch: async (_input, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      seenAuth.push(String(headers["x-api-key"] ?? headers.authorization ?? ""));
+      return Response.json({ data: [{ id: "test-model" }] });
+    },
+  });
+  try {
+    const discoverRes = await app.request("/api/settings/llm/discover-models", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ baseUrl: "http://127.0.0.1:8345", localKeyRef: endpoint.id }),
+    });
+    assert.equal(discoverRes.status, 200);
+    const discoverBody = await discoverRes.json() as { ok: boolean; models: Array<{ id: string }> };
+    assert.equal(discoverBody.ok, true);
+    assert.deepEqual(discoverBody.models.map((model) => model.id), ["test-model"]);
+    assert.ok(seenAuth.some((value) => value.includes(secret)), "the stored key must reach the server-side probe");
+
+    const putRes = await app.request("/api/settings/llm", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ baseUrl: "http://127.0.0.1:8345", defaultModel: "test-model", localKeyRef: endpoint.id }),
+    });
+    assert.equal(putRes.status, 200);
+    const putBody = await putRes.json() as { ok: boolean; probe: { ok: boolean } };
+    assert.equal(putBody.ok, true);
+    assert.equal(putBody.probe.ok, true);
+
+    const expiredRes = await app.request("/api/settings/llm/discover-models", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ baseUrl: "http://127.0.0.1:8345", localKeyRef: "lc_nope" }),
+    });
+    assert.equal(expiredRes.status, 400);
+    assert.equal(((await expiredRes.json()) as { error: string }).error, "local-import-expired");
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
