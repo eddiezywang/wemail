@@ -10,7 +10,7 @@ export function AppearanceSection() {
 	return (
 		<div className="space-y-4">
 			<div>
-				<h2 className="text-base font-semibold text-ink mb-1">外观</h2>
+				<h2 className="text-title font-semibold text-ink mb-1">外观</h2>
 				<p className="text-xs text-ink-3">
 					选择 WeMail 的显示方式。邮件正文始终保持独立的可读表面。
 				</p>

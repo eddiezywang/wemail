@@ -38,7 +38,7 @@ export function PageFrame({
 			>
 				<div className="flex flex-wrap items-end justify-between gap-6">
 					<div className="min-w-0">
-						<h1 className="text-[28px] font-semibold leading-none tracking-tight text-ink">
+						<h1 className="text-page-title font-semibold leading-none tracking-tight text-ink">
 							{title}
 						</h1>
 						{subtitle ? (

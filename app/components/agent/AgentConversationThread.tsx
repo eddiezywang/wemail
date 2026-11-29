@@ -537,7 +537,7 @@ function AgentArtifactCard({
         data-testid="agent-artifact-card"
       >
         <div className="flex items-start gap-3 p-3.5 pb-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-coral-bg text-coral-2 @[230px]:h-10 @[230px]:w-10">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-coral-bg text-coral-2 @[232px]:h-10 @[232px]:w-10">
             <KindIcon size={17} weight="duotone" />
           </span>
           <div className="min-w-0 flex-1">

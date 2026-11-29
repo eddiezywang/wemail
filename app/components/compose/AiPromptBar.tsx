@@ -362,8 +362,8 @@ export const AiPromptBar = forwardRef<AiPromptBarHandle, AiPromptBarProps>(funct
 						data-testid="compose-ai-loading"
 						className="mb-2 grid gap-1.5"
 					>
-						<div className="skeleton-row-in h-3 w-2/3 rounded-[6px] bg-[var(--color-skeleton)]" />
-						<div className="skeleton-row-in h-3 w-5/6 rounded-[6px] bg-[var(--color-skeleton)]" style={{ animationDelay: "40ms" }} />
+						<div className="skeleton-row-in h-3 w-2/3 rounded-sm bg-[var(--color-skeleton)]" />
+						<div className="skeleton-row-in h-3 w-5/6 rounded-sm bg-[var(--color-skeleton)]" style={{ animationDelay: "40ms" }} />
 					</div>
 				) : null
 			) : null}

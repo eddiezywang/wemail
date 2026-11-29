@@ -345,7 +345,7 @@ function TodoDetails({ todo, onSave, onOpenEmail }: {
 			<PopoverTrigger asChild>
 				<button type="button" aria-label="查看待办详情" title="查看待办详情" className="grid h-10 w-10 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><InfoIcon size={18} /></button>
 			</PopoverTrigger>
-			<PopoverContent align="end" side="left" sideOffset={12} className="w-[370px] rounded-2xl border-edge bg-paper p-3 shadow-[var(--shadow-3)]">
+			<PopoverContent align="end" side="left" sideOffset={12} className="w-93 rounded-2xl border-edge bg-paper p-3 shadow-[var(--shadow-3)]">
 				<div className="space-y-3">
 					<textarea value={title} onChange={(event) => setTitle(event.target.value)} rows={2} aria-label="待办标题" className="w-full resize-none rounded-xl border-0 bg-paper-3 px-3 py-2.5 text-sm font-semibold leading-snug text-ink outline-none focus-visible:ring-2 focus-visible:ring-ring" />
 					<fieldset className="rounded-xl bg-paper-3 p-3">

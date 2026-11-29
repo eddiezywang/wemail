@@ -95,7 +95,7 @@ export function AboutSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">关于 WeMail</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">关于 WeMail</h2>
 				<p className="text-xs text-ink-3">产品版本、软件更新与开源许可。</p>
 			</div>
 			<div className="flex items-center gap-4 rounded-xl border border-edge bg-paper-2 p-5">
@@ -103,7 +103,7 @@ export function AboutSection() {
 					W
 				</div>
 				<div>
-					<div className="text-base font-semibold text-ink">WeMail</div>
+					<div className="text-title font-semibold text-ink">WeMail</div>
 					<div className="text-xs text-ink-3">版本 {appInfo?.version ?? "—"}</div>
 				</div>
 			</div>

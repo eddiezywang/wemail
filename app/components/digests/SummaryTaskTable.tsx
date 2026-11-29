@@ -147,7 +147,7 @@ function TaskCheckbox({
 				onChange={onChange}
 				label={label}
 				size={18}
-				boxClassName="rounded-[5px] border-edge-2 bg-paper-2 hover:border-ink-4"
+				boxClassName="rounded-sm border-edge-2 bg-paper-2 hover:border-ink-4"
 			/>
 		</label>
 	);

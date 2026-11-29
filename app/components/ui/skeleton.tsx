@@ -19,7 +19,7 @@ export function Skeleton({ className }: { className?: string }) {
 	return (
 		<div
 			aria-hidden="true"
-			className={cn("rounded-[6px] bg-[var(--color-skeleton)]", className)}
+			className={cn("rounded-sm bg-[var(--color-skeleton)]", className)}
 		/>
 	);
 }

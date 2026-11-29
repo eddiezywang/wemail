@@ -635,19 +635,19 @@ export function Workbench({
 	const separatorLineClass = (isActive: boolean) =>
 		`absolute inset-y-0 left-0 transition-all duration-150 motion-reduce:transition-none ${
 			isActive
-				? "w-[3px] rounded-full bg-coral shadow-[0_0_0_4px_var(--color-coral-bg)]"
+				? "w-1 rounded-full bg-coral shadow-[0_0_0_4px_var(--color-coral-bg)]"
 				: "w-px bg-edge-2 group-hover:w-0.5 group-hover:rounded-full group-hover:bg-ink-4/70"
 		}`;
 	const quietSeparatorLineClass = (isActive: boolean) =>
-		`absolute inset-y-[66px] right-0 transition-all duration-150 motion-reduce:transition-none ${
+		`absolute inset-y-16 right-0 transition-all duration-150 motion-reduce:transition-none ${
 			isActive
-				? "w-[3px] rounded-full bg-coral shadow-[0_0_0_4px_var(--color-coral-bg)]"
+				? "w-1 rounded-full bg-coral shadow-[0_0_0_4px_var(--color-coral-bg)]"
 				: "w-px bg-transparent group-hover:w-0.5 group-hover:rounded-full group-hover:bg-ink-4/70"
 		}`;
 	const navSeparatorLineClass = (isActive: boolean) =>
 		`absolute right-0 top-1/2 -translate-y-1/2 transition-all duration-150 motion-reduce:transition-none ${
 			isActive
-				? "h-16 w-[3px] rounded-full bg-coral shadow-[0_0_0_4px_var(--color-coral-bg)]"
+				? "h-16 w-1 rounded-full bg-coral shadow-[0_0_0_4px_var(--color-coral-bg)]"
 				: "h-12 w-px rounded-full bg-transparent group-hover:w-0.5 group-hover:bg-ink-4/70"
 		}`;
 	const agentPortal =

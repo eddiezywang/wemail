@@ -89,7 +89,7 @@ export function StorageSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">存储</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">存储</h2>
 				<p className="text-xs text-ink-3">
 					邮件、附件、AI 摘要全部存放在本机。可将数据迁移到空间更充足的磁盘。
 				</p>

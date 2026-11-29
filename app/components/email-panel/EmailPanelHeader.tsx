@@ -18,7 +18,7 @@ export default function EmailPanelHeader({
 		<div className="flex min-h-[52px] shrink-0 items-center gap-4 border-b border-edge-3 px-4 py-2 md:px-6">
 			<div className="flex min-w-0 flex-1 items-center gap-2">
 				<h2
-					className="min-w-0 truncate text-[19px] font-semibold leading-6 tracking-[-0.02em] text-ink select-text"
+					className="min-w-0 truncate text-title font-semibold leading-6 tracking-[-0.02em] text-ink select-text"
 					title={subject}
 				>
 					{subject}

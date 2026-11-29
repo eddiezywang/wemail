@@ -104,6 +104,7 @@
   --text-body: 0.9375rem;       /* 15px: message composition and reading */
   --text-title: 1.125rem;       /* 18px: section and empty-state titles */
   --text-panel-title: 1.25rem;  /* 20px: primary panel title */
+  --text-page-title: 1.75rem;   /* 28px: page-level h1 (page-frame) */
 
   /* ── Motion ────────────────────────────────
      New design tokens for entrance/exit + view-transition timings.
@@ -240,6 +241,8 @@
   --text-title--line-height: 1.4;
   --text-panel-title: 1.25rem;
   --text-panel-title--line-height: 1.25;
+  --text-page-title: 1.75rem;
+  --text-page-title--line-height: 1.2;
 
   /* Motion tokens (mirrored from :root above for Tailwind v4 utility
      generation; expose as `duration-*`/`ease-*` arbitrary values). */

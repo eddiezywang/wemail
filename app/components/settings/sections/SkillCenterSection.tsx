@@ -109,7 +109,7 @@ export function SkillCenterSection() {
 		>
 			<header className="shrink-0">
 				<div className="mb-1 flex items-center gap-2">
-					<h2 className="text-base font-semibold text-ink">Skill Center</h2>
+					<h2 className="text-title font-semibold text-ink">Skill Center</h2>
 					<span className="rounded-full bg-paper-3 px-2 py-0.5 font-mono text-xs text-ink-3">
 						本机
 					</span>

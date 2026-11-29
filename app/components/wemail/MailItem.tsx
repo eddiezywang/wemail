@@ -111,7 +111,7 @@ function renderHighlightedText(text: string, terms: string[] | undefined): React
 		lowered.has(part.toLocaleLowerCase()) ? (
 			<mark
 				key={`${part}-${index}`}
-				className="rounded-sm bg-amber/35 px-[1px] text-inherit"
+				className="rounded-sm bg-amber/35 px-0.5 text-inherit"
 			>
 				{part}
 			</mark>
@@ -249,7 +249,7 @@ function MailItemBase({
 			{accent && !selected ? (
 				<span
 					aria-hidden
-					className={`pointer-events-none absolute left-0 top-2 bottom-2 w-[3px] rounded-r ${ACCENT_CLASS[accent]}`}
+					className={`pointer-events-none absolute left-0 top-2 bottom-2 w-1 rounded-r ${ACCENT_CLASS[accent]}`}
 				/>
 			) : null}
 			{selectable ? (
@@ -261,7 +261,7 @@ function MailItemBase({
 						onKeyDown={(event) => event.stopPropagation()}
 						label={isCheckboxSelected ? "取消选择邮件" : "选择邮件"}
 						size={14}
-						boxClassName="rounded-[4px] border-edge-3 focus-visible:ring-offset-1"
+						boxClassName="rounded-sm border-edge-3 focus-visible:ring-offset-1"
 					/>
 				</div>
 			) : null}

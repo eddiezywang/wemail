@@ -137,7 +137,7 @@ export default function MailCredentialDialog() {
       onOpenChange={() => undefined}
     >
       <DialogContent
-        className="max-w-[430px] overflow-hidden p-0"
+        className="max-w-108 overflow-hidden p-0"
         showClose={false}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}

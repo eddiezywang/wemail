@@ -109,7 +109,7 @@ function highlightTitle(title: string, query: string): React.ReactNode {
 	return (
 		<>
 			{title.slice(0, index)}
-			<mark className="rounded-[3px] bg-coral-bg px-0.5 text-coral-2">
+			<mark className="rounded-sm bg-coral-bg px-0.5 text-coral-2">
 				{title.slice(index, index + needle.length)}
 			</mark>
 			{title.slice(index + needle.length)}

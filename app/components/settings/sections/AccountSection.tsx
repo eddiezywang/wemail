@@ -98,7 +98,7 @@ export function AccountSection({
 	return (
 		<>
 			<div className="space-y-5">
-				<h2 className="font-serif-display text-xl font-semibold text-ink">
+				<h2 className="text-title font-semibold text-ink">
 					账户
 				</h2>
 

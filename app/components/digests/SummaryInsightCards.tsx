@@ -56,11 +56,11 @@ function DeltaChip({ delta }: { delta: number | null }) {
 function Sparkline({ values }: { values: number[] }) {
 	const max = Math.max(1, ...values);
 	return (
-		<div className="flex h-9 items-end gap-[3px]" aria-hidden>
+		<div className="flex h-9 items-end gap-1" aria-hidden>
 			{values.map((value, index) => (
 				<i
 					key={index}
-					className="flex-1 rounded-[2px] bg-coral"
+					className="flex-1 rounded-full bg-coral"
 					style={{
 						height: `${Math.max(8, (value / max) * 100)}%`,
 						opacity: 0.3 + 0.7 * (value / max),

@@ -144,7 +144,7 @@ export default function EmailAttachmentList({
 									)}
 								</span>
 								<span className="min-w-0">
-									<span className="block max-w-[190px] truncate font-medium text-ink">
+									<span className="block max-w-48 truncate font-medium text-ink">
 										{attachment.filename}
 									</span>
 									<span className="block text-xs text-ink-3">

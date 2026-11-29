@@ -88,7 +88,7 @@ export function AiProfileSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">个性化</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">个性化</h2>
 				<p className="text-xs text-ink-3">
 					设置 WeMail 的回答风格、语言和其他个人偏好。
 				</p>

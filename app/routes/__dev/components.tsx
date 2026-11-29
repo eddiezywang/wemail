@@ -73,7 +73,7 @@ function Section({
 }) {
 	return (
 		<section className="flex flex-col gap-3">
-			<h2 className="font-serif-display text-xl font-semibold text-ink">
+			<h2 className="text-title font-semibold text-ink">
 				{title}
 			</h2>
 			<div className="flex flex-col gap-3">{children}</div>
@@ -122,7 +122,7 @@ export default function ComponentGallery() {
 		<TooltipProvider>
 			<div className="mx-auto flex max-w-4xl flex-col gap-8 p-8 bg-paper text-ink">
 				<header className="flex flex-col gap-1">
-					<h1 className="font-serif-display text-2xl font-semibold">
+					<h1 className="text-panel-title font-semibold">
 						WeMail Component Gallery
 					</h1>
 					<p className="text-sm text-ink-3">

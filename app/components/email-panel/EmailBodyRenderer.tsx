@@ -24,7 +24,7 @@ function TextBody({ emailId, traceId, children }: { emailId: string; traceId?: s
 		<div
 			data-testid="email-body-content"
 			data-email-id={emailId}
-			className="whitespace-pre-wrap break-words text-[14px] leading-6 text-ink select-text"
+			className="whitespace-pre-wrap break-words text-body text-ink select-text"
 		>
 			{children}
 		</div>
@@ -58,9 +58,9 @@ function DeferredEmailIframe(props: {
 				data-email-id={props.emailId}
 				className="space-y-2 py-2"
 			>
-				<div className="skeleton-row-in h-3 w-full rounded-[6px] bg-[var(--color-skeleton)]" />
-				<div className="skeleton-row-in h-3 w-5/6 rounded-[6px] bg-[var(--color-skeleton)]" style={{ animationDelay: "40ms" }} />
-				<div className="skeleton-row-in h-3 w-3/5 rounded-[6px] bg-[var(--color-skeleton)]" style={{ animationDelay: "80ms" }} />
+				<div className="skeleton-row-in h-3 w-full rounded-sm bg-[var(--color-skeleton)]" />
+				<div className="skeleton-row-in h-3 w-5/6 rounded-sm bg-[var(--color-skeleton)]" style={{ animationDelay: "40ms" }} />
+				<div className="skeleton-row-in h-3 w-3/5 rounded-sm bg-[var(--color-skeleton)]" style={{ animationDelay: "80ms" }} />
 			</div>
 		);
 	}
@@ -94,9 +94,9 @@ function EmailBodyRendererBase({
 				data-email-id={email.id}
 				className="space-y-2 py-2"
 			>
-				<div className="h-3 w-full rounded-[6px] bg-[var(--color-skeleton)]" />
-				<div className="h-3 w-5/6 rounded-[6px] bg-[var(--color-skeleton)]" />
-				<div className="h-3 w-3/5 rounded-[6px] bg-[var(--color-skeleton)]" />
+				<div className="h-3 w-full rounded-sm bg-[var(--color-skeleton)]" />
+				<div className="h-3 w-5/6 rounded-sm bg-[var(--color-skeleton)]" />
+				<div className="h-3 w-3/5 rounded-sm bg-[var(--color-skeleton)]" />
 			</div>
 		);
 	}

@@ -81,7 +81,7 @@ export default function EmailSmartTags({
 						type="button"
 						key={item.id}
 						data-testid={`wemail-system-tag-${item.id}`}
-						className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-coral/10 px-2.5 text-xs font-semibold text-coral"
+						className="inline-flex h-7 items-center gap-1.5 rounded-full bg-coral/10 px-2.5 text-xs font-semibold text-coral"
 						title={`系统分类 · ${signal.reason}${onSystemReject ? " · 点击移除" : ""}`}
 						onClick={() => {
 							if (!onSystemReject) return;
@@ -119,7 +119,7 @@ export default function EmailSmartTags({
 					<span
 						key={`content-${candidateKey(tag)}`}
 						data-testid={`wemail-content-tag-${tag.name}`}
-						className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-blue/20 bg-blue-bg px-2.5 text-xs font-medium text-blue"
+						className="inline-flex h-7 items-center gap-1.5 rounded-full border border-blue/20 bg-blue-bg px-2.5 text-xs font-medium text-blue"
 						title={`已创建智能标签“${promotedName}”`}
 					>
 						<span aria-hidden className="h-1.5 w-1.5 rounded-full bg-blue" />
@@ -131,7 +131,7 @@ export default function EmailSmartTags({
 					key={`content-${tag.topicId ?? tag.name}`}
 					data-testid={`wemail-content-tag-${tag.name}`}
 					type="button"
-					className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-paper-2/75 px-2.5 text-xs font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+					className="inline-flex h-7 items-center gap-1.5 rounded-full bg-paper-2/75 px-2.5 text-xs font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
 					title={`AI 候选主题 · 置信度 ${formatConfidence(tag.confidence)} · 点击创建智能标签`}
 					aria-label={`使用候选标签“${tag.name}”创建智能标签`}
 					onClick={() => setPromotionCandidate(tag)}
@@ -196,7 +196,7 @@ function TagChip({
 
 	const isAuto = tag.tier === "auto";
 	const baseClass =
-		"group/chip relative inline-flex h-[26px] items-center gap-1.5 rounded-full px-2.5 text-xs font-medium leading-none transition-colors";
+		"group/chip relative inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium leading-none transition-colors";
 
 	const animationStyle = {
 		animation: `slide-in-up 280ms cubic-bezier(.2,.8,.2,1) ${index * 40}ms backwards`,

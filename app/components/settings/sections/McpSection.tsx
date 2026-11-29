@@ -195,7 +195,7 @@ export function McpSection() {
 			<div>
 				<div className="flex items-center gap-2">
 					<PlugsIcon size={20} className="text-coral" weight="duotone" />
-					<h2 className="text-base font-semibold text-ink">MCP 连接</h2>
+					<h2 className="text-title font-semibold text-ink">MCP 连接</h2>
 				</div>
 				<p className="mt-1 text-xs leading-relaxed text-ink-3">
 					让 Codex、Claude 等本机客户端访问当前邮箱。凭据由 WeMail

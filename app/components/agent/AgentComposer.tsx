@@ -382,7 +382,7 @@ export function AgentComposer({
                     selected ? "bg-paper-3" : "hover:bg-paper-3"
                   }`}
                 >
-                  <CommandIcon size={15} weight="bold" className="mt-[3px] shrink-0 text-coral-2" />
+                  <CommandIcon size={15} weight="bold" className="mt-1 shrink-0 text-coral-2" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-1.5">
                       <span className="text-ui font-medium text-ink">{command.label}</span>
@@ -391,7 +391,7 @@ export function AgentComposer({
                     <span className="mt-0.5 block truncate text-caption text-ink-3">{command.hint}</span>
                   </span>
                   {selected ? (
-                    <CheckIcon size={13} weight="bold" className="mt-[3px] shrink-0 text-coral-2" />
+                    <CheckIcon size={13} weight="bold" className="mt-1 shrink-0 text-coral-2" />
                   ) : null}
                 </button>
               );
@@ -425,7 +425,7 @@ export function AgentComposer({
                     selected ? "bg-paper-3" : "hover:bg-paper-3"
                   }`}
                 >
-                  <EnvelopeSimpleIcon size={15} weight="bold" className="mt-[3px] shrink-0 text-coral-2" />
+                  <EnvelopeSimpleIcon size={15} weight="bold" className="mt-1 shrink-0 text-coral-2" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-ui font-medium text-ink" title={email.subject}>
                       {email.subject || "（无主题）"}
@@ -435,7 +435,7 @@ export function AgentComposer({
                     ) : null}
                   </span>
                   {selected ? (
-                    <CheckIcon size={13} weight="bold" className="mt-[3px] shrink-0 text-coral-2" />
+                    <CheckIcon size={13} weight="bold" className="mt-1 shrink-0 text-coral-2" />
                   ) : null}
                 </button>
               );

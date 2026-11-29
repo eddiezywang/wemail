@@ -72,7 +72,7 @@ export function AdvancedSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">高级设置</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">高级设置</h2>
 				<p className="text-xs text-ink-3">
 					用于管理常规偏好、本地数据与排查问题。
 				</p>
@@ -159,7 +159,7 @@ function PerformancePane() {
 	return (
 		<div className="space-y-4">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">性能</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">性能</h2>
 				<p className="text-xs text-ink-3">调整智能任务的并发处理能力。</p>
 			</div>
 			<section className="rounded-xl border border-edge bg-paper-2 p-4">

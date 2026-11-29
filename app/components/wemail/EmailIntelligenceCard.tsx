@@ -650,7 +650,7 @@ export default function EmailIntelligenceCard(props: EmailIntelligenceCardProps)
 		<section
 			data-testid="wemail-intelligence-card"
 			aria-label="智能摘要"
-			className="rounded-[22px] bg-summary-surface px-3.5 py-3"
+			className="rounded-xl bg-summary-surface px-3.5 py-3"
 			onMouseUp={captureSummarySelection}
 			onKeyUp={captureSummarySelection}
 		>
@@ -678,7 +678,7 @@ export default function EmailIntelligenceCard(props: EmailIntelligenceCardProps)
 
 			{summaryReady && renderableBullets.length > 0 ? (
 				<ul
-					className="space-y-0.5 text-[14px] leading-[21px] tracking-[-0.2px] text-ink select-text"
+					className="space-y-0.5 text-ui tracking-[-0.2px] text-ink select-text"
 					data-testid="wemail-intelligence-bullets"
 				>
 					{renderableBullets.map((b, i) => (
@@ -703,7 +703,7 @@ export default function EmailIntelligenceCard(props: EmailIntelligenceCardProps)
 
 			{summaryReady && renderableActionItems.length > 0 ? (
 				<ul
-					className="mt-1.5 space-y-0.5 text-[14px] leading-[21px] tracking-[-0.2px] text-ink select-text"
+					className="mt-1.5 space-y-0.5 text-ui tracking-[-0.2px] text-ink select-text"
 					data-testid="wemail-intelligence-action-items"
 				>
 					{renderableActionItems.map((a, i) => (
@@ -738,7 +738,7 @@ export default function EmailIntelligenceCard(props: EmailIntelligenceCardProps)
 			) : null}
 
 			{summaryBlocked ? (
-				<p className="text-[13px] leading-5 text-ink-3" data-testid="wemail-summary-blocked">
+				<p className="text-control leading-5 text-ink-3" data-testid="wemail-summary-blocked">
 					{props.summaryError}
 				</p>
 			) : null}

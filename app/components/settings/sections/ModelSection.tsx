@@ -190,7 +190,7 @@ export function ModelSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="text-base font-semibold text-ink mb-1">AI 模型</h2>
+				<h2 className="text-title font-semibold text-ink mb-1">AI 模型</h2>
 				<p className="text-xs text-ink-3">
 					填写端点和密钥后会自动探测 OpenAI 兼容 / Anthropic 协议；已有密钥会自动复用，无需重复填写。
 					摘要、草稿、Agent 会按下方对应字段路由模型。

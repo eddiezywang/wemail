@@ -114,7 +114,7 @@ export function DirectoryContactTable({
 									disabled={contacts.length === 0}
 									label="选择当前页联系人"
 									size={14}
-									boxClassName="rounded-[4px]"
+									boxClassName="rounded-sm"
 								/>
 							</th>
 							<th className="w-[24%] px-3">姓名</th>
@@ -137,7 +137,7 @@ export function DirectoryContactTable({
 										onChange={() => onToggle(contact)}
 										label={`选择${contact.name}`}
 										size={14}
-										boxClassName="rounded-[4px]"
+										boxClassName="rounded-sm"
 									/>
 								</td>
 								<td className="truncate px-3 font-medium text-ink" title={contact.name}>

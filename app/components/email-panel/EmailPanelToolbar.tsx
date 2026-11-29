@@ -127,7 +127,7 @@ export default function EmailPanelToolbar({
 	onFilterSimilar,
 }: EmailPanelToolbarProps) {
 	return (
-		<div className="flex h-[56px] shrink-0 items-center gap-1 border-b border-edge-3 bg-workbench-surface px-3 md:px-4">
+		<div className="flex h-14 shrink-0 items-center gap-1 border-b border-edge-3 bg-workbench-surface px-3 md:px-4">
 			{/* Back arrow (recon: 双箭头) */}
 			<IconButton
 				tooltip="返回列表"
