@@ -832,6 +832,11 @@ async function createMainWindow() {
       },
     );
     bootLog("startLocalApi-begin");
+    // Desktop opts into TUN-proxy image fetching explicitly (fake-IP DNS
+    // answers are routed by hostname through the user's own proxy). The
+    // server default stays strict; deployments opt in per environment and
+    // users can disable with WEMAIL_TRUSTED_TUN_PROXY=0.
+    process.env.WEMAIL_TRUSTED_TUN_PROXY ??= "1";
     apiRuntime = await startLocalApi({
       managedMcpCredentials,
       daemon: daemonOrchestration,

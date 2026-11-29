@@ -212,6 +212,32 @@ test("allowFakeIpResolutions: hostname fetch bypasses the fake-IP blocklist", as
   assert.deepEqual(seen, ["https://images.example.com/banner"]);
 });
 
+test("allowFakeIpResolutions rechecks DNS before fetching: rebinding to a private address is blocked", async () => {
+  // Validation and connection diverge in fake-IP mode (the fetch reconnects
+  // by hostname). Pin the consistency guard: if a fresh resolution no longer
+  // answers fake-IP (rebinding / split DNS), the strict blocklist applies.
+  let requested = false;
+  let lookups = 0;
+  const proxy = new RemoteImageProxy({
+    allowFakeIpResolutions: true,
+    resolveHostname: async () => {
+      lookups += 1;
+      return lookups === 1 ? ["198.18.0.8"] : ["100.64.0.10"];
+    },
+    fetcher: (async () => {
+      requested = true;
+      return new Response();
+    }) as typeof fetch,
+  });
+
+  await assert.rejects(
+    () => proxy.fetchImage("https://images.example.com/banner"),
+    (error: unknown) => error instanceof RemoteImageError && error.code === "REMOTE_IMAGE_ADDRESS_BLOCKED",
+  );
+  assert.equal(requested, false);
+  assert.equal(lookups, 2);
+});
+
 test("allowFakeIpResolutions still blocks literal fake-IP targets", async () => {
   let requested = false;
   const proxy = new RemoteImageProxy({
