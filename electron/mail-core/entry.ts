@@ -21,6 +21,12 @@ if (!parentPort) throw new Error("Mail Core must run as an Electron Utility Proc
 let rpcHost: MailCoreRpcHost | null = null;
 let accountRuntime: MailCoreAccountRuntime | null = null;
 let controlPort: MessagePortMain | null = null;
+/**
+ * configureAccount 被 stale-credential-generation（或其它凭据类错误）持续拒绝时置位：
+ * 运行时永远起不来，health 必须上报 credential-required，让刷新/同步链路
+ * 引导用户走更新密码弹窗，而不是永远「服务暂时不可用」。
+ */
+let configureCredentialRequired = false;
 let heartbeat: NodeJS.Timeout | null = null;
 let resourceGovernor: ResourceGovernor | null = null;
 let databaseProducer: MailDatabaseProducer | null = null;
@@ -121,7 +127,18 @@ async function bootstrap(event: {
   await reloadAccountRuntime();
   rpcHost = new MailCoreRpcHost({
     getRuntimeHealth: () => ({
-      accountRuntime: accountRuntime?.health() ?? null,
+      accountRuntime:
+        accountRuntime?.health() ??
+        (configureCredentialRequired && mailboxCredential
+          ? {
+              state: "credential-required" as const,
+              accountId: mailboxCredential.account.id,
+              threadId: null,
+              lastHeartbeatAt: null,
+              currentJobId: null,
+              currentOutboxId: null,
+            }
+          : null),
       backgroundRuntime: null,
       maintenanceRuntime: null,
       intelligenceRuntime: null,
@@ -431,11 +448,15 @@ function configureAccountWithRetry(credential: MailboxCredentialEnvelope): Promi
     },
     () => credential === mailboxCredential && producer === databaseProducer,
     (attempt, delayMs, error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/stale-credential-generation|credential/i.test(message)) {
+        configureCredentialRequired = true;
+      }
       console.error(JSON.stringify({
         phase: "account-runtime-configure-retry",
         attempt,
         delayMs,
-        message: error instanceof Error ? error.message : String(error),
+        message,
       }));
     },
   );
@@ -443,6 +464,9 @@ function configureAccountWithRetry(credential: MailboxCredentialEnvelope): Promi
   accountConfiguration = request;
   void promise.finally(() => {
     if (accountConfiguration === request) accountConfiguration = null;
+  }).catch(() => undefined);
+  void promise.then(() => {
+    configureCredentialRequired = false;
   }).catch(() => undefined);
   return promise;
 }
