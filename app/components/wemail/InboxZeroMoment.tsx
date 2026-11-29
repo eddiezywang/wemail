@@ -4,6 +4,7 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/PaperPlaneTilt";
 import { useAccountTodos } from "~/queries/todos";
 import { useCurrentAccount } from "~/queries/currentAccount";
@@ -31,6 +32,7 @@ export function InboxZeroMoment({
 	syncing?: boolean;
 	onOpenFolder?: (folderId: string) => void;
 }) {
+	const navigate = useNavigate();
 	const hour = new Date().getHours();
 	const greet = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
 	const { data: currentAccount } = useCurrentAccount();
@@ -93,9 +95,9 @@ export function InboxZeroMoment({
 				{openTodoCount > 0 ? (
 					<p className="mt-5 text-meta text-ink-3" data-testid="inbox-zero-ai-hint">
 						AI 建议 <b className="font-semibold text-ink-2">{openTodoCount}</b> 封待处理 ·{" "}
-						<a href="#/todos" className="text-coral hover:underline">
+						<button type="button" className="text-coral hover:underline" onClick={() => navigate("/todos")}>
 							查看
-						</a>
+						</button>
 					</p>
 				) : null}
 			</div>
