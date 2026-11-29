@@ -73,6 +73,7 @@
 		"asarUnpack": [
 			"**/*.node"
 		],
+		"electronLanguages": ["zh-CN", "en-US"],
 		"win": {
 			"executableName": "WeMailDesktop",
 			"target": [
