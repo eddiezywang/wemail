@@ -66,6 +66,7 @@ interface SummaryRow {
   subject: string;
   snippet: string;
   sender_preview: string;
+  sender_name: string | null;
   recipient_preview: string;
   received_at_ms: bigint;
   sent_at_ms: bigint | null;
@@ -231,7 +232,7 @@ export class MailDatabaseQueryRepository {
         messages.public_id,
         messages.subject,
         messages.snippet,
-        messages.sender_preview,
+$1        messages.sender_name,
         messages.received_at_ms,
         messages.sent_at_ms,
         messages.has_attachments,
@@ -248,6 +249,7 @@ export class MailDatabaseQueryRepository {
       subject: string;
       snippet: string;
       sender_preview: string;
+      sender_name: string | null;
       received_at_ms: bigint;
       sent_at_ms: bigint | null;
       has_attachments: bigint;
@@ -263,7 +265,7 @@ export class MailDatabaseQueryRepository {
       accountId: row.account_public_id,
       folder: "",
       messageId: row.public_id,
-      from: { email: row.sender_preview },
+      from: { email: row.sender_preview, ...(row.sender_name ? { name: row.sender_name } : {}) },
       to: [],
       cc: [],
       bcc: [],
@@ -467,7 +469,7 @@ export class MailDatabaseQueryRepository {
         messages.rfc_message_id,
         messages.subject,
         messages.snippet,
-        messages.sender_preview,
+$1        messages.sender_name,
         messages.recipient_preview,
         messages.received_at_ms,
         messages.sent_at_ms,
@@ -757,7 +759,7 @@ export class MailDatabaseQueryRepository {
         messages.rfc_message_id,
         messages.subject,
         messages.snippet,
-        messages.sender_preview,
+$1        messages.sender_name,
         messages.recipient_preview,
         messages.received_at_ms,
         messages.sent_at_ms,
@@ -1332,7 +1334,7 @@ export class MailDatabaseQueryRepository {
       folder: row.folder_path ?? "",
       messageId: row.rfc_message_id ?? row.public_id,
       ...(row.thread_public_id ? { threadId: row.thread_public_id } : {}),
-      from: { email: row.sender_preview },
+      from: { email: row.sender_preview, ...(row.sender_name ? { name: row.sender_name } : {}) },
       to: row.recipient_preview
         ? row.recipient_preview.split(",").map((email) => ({ email: email.trim() })).filter((value) => value.email)
         : [],
