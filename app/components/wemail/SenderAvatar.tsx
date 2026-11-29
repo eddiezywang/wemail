@@ -58,7 +58,14 @@ export function senderInitial(sender: string, cachedName?: string): string {
 	const address = senderAddress(sender);
 	// Bare machine addresses: derive from the domain (same brand word as
 	// senderLabel), never from mangled local parts (noreply_at_... → N).
+	// Digit-leading locals are personal identities (17371292896@163.com,
+	// 10086@qq.com) — the domain brand would read as a wrong letter (C!).
 	if (address.includes("@")) {
+		const local = address.split("@")[0] ?? "";
+		if (/^\d/.test(local)) {
+			const digit = Array.from(local).find((c) => /\p{N}/u.test(c));
+			if (digit) return digit.toLocaleUpperCase();
+		}
 		const domain = address.split("@").pop() ?? "";
 		if (domain.includes(".")) {
 			const brand = domain.split(".").slice(-2).join(".");

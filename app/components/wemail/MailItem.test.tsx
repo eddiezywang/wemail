@@ -191,6 +191,7 @@ describe("MailItem sender avatar", () => {
 		expect(senderInitial("noreply_at_email_openai_com_x@privaterelay.appleid.com")).toBe("A");
 		expect(senderInitial("noreply@em.openai.com")).toBe("O");
 		expect(senderInitial("张三 <zhang@example.com>")).toBe("张");
+		expect(senderInitial("17371292896@163.com")).toBe("1"); // 个人数字地址不做域名兜底
 		const render1 = render(
 			<MailItem
 				id="c"
