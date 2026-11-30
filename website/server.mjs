@@ -101,8 +101,54 @@ export async function resolveRequestFile(rootDir, requestUrl) {
   return realCandidate;
 }
 
-export function createStaticServer({ rootDir }) {
+/**
+ * Optional: proxy large download artifacts to an external feed instead of
+ * serving them from the site root. Off unless WEMAIL_DOWNLOAD_PROXY is set to
+ * an absolute http(s) origin. Mapping is by request path:
+ *   /downloads/latest.json            -> <origin>/downloads/latest.json
+ *   /downloads/latest/WeMail-<ver>-x64.exe            -> <origin>/downloads/windows/x64/<same>
+ *   /downloads/latest/WeMail-<ver>-<arm64|x64>.dmg|zip -> <origin>/downloads/mac/<arch>/<same>
+ * Unknown names fall through to the static root.
+ * Responses are streamed; nothing is cached on the site.
+ */
+export function createDownloadProxy(origin) {
+  const base = new URL(origin).origin;
+  const rules = [
+    [/^\/downloads\/latest\.json$/, () => "/downloads/latest.json"],
+    [/^\/downloads\/latest\/WeMail-([0-9][^/]*)-x64\.exe$/, (m) => `/downloads/windows/x64/WeMail-${m[1]}-x64.exe`],
+    [/^\/downloads\/latest\/WeMail-([0-9][^/]*)-(arm64|x64)\.(dmg|zip)$/, (m) => `/downloads/mac/${m[2]}/WeMail-${m[1]}-${m[2]}.${m[3]}`],
+  ];
+  return async (request, response, requestPath) => {
+    let upstream = null;
+    for (const [re, to] of rules) {
+      const m = requestPath.match(re);
+      if (m) { upstream = base + to(m); break; }
+    }
+    if (!upstream) return false;
+    const upstreamRes = await fetch(upstream, { method: request.method === "HEAD" ? "HEAD" : "GET" });
+    if (upstreamRes.status === 404) return false; // feed has no such file: fall through to the static root
+    if (!upstreamRes.ok) {
+      response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end(request.method === "HEAD" ? undefined : "Bad Gateway\n");
+      return true;
+    }
+    const headers = { "Content-Type": upstreamRes.headers.get("content-type") ?? "application/octet-stream" };
+    const length = upstreamRes.headers.get("content-length");
+    if (length) headers["Content-Length"] = length;
+    response.writeHead(200, headers);
+    if (request.method === "HEAD" || !upstreamRes.body) {
+      response.end();
+      return true;
+    }
+    const { Readable } = await import("node:stream");
+    Readable.fromWeb(upstreamRes.body).pipe(response);
+    return true;
+  };
+}
+
+export function createStaticServer({ rootDir, downloadProxy = null }) {
   const root = path.resolve(rootDir);
+  const proxy = downloadProxy ? createDownloadProxy(downloadProxy) : null;
   return http.createServer(async (request, response) => {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -118,6 +164,16 @@ export function createStaticServer({ rootDir }) {
       response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
       response.end(request.method === "HEAD" ? undefined : "ok\n");
       return;
+    }
+
+    if (proxy && (requestPath === "/downloads/latest.json" || requestPath.startsWith("/downloads/latest/"))) {
+      try {
+        if (await proxy(request, response, requestPath)) return;
+      } catch {
+        response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+        response.end(request.method === "HEAD" ? undefined : "Bad Gateway\n");
+        return;
+      }
     }
 
     try {
@@ -151,9 +207,13 @@ const invokedFile = process.argv[1] ? path.resolve(process.argv[1]) : "";
 if (invokedFile === currentFile) {
   const rootDir = path.resolve(process.env.DIST_DIR ?? path.join(path.dirname(currentFile), "dist"));
   const port = Number.parseInt(process.env.PORT ?? "4321", 10);
-  const server = createStaticServer({ rootDir });
+  const downloadProxy = process.env.WEMAIL_DOWNLOAD_PROXY?.trim() || null;
+  if (downloadProxy && !/^https?:\/\//.test(downloadProxy)) {
+    throw new Error("WEMAIL_DOWNLOAD_PROXY must be an absolute http(s) origin");
+  }
+  const server = createStaticServer({ rootDir, downloadProxy });
   server.listen(port, "0.0.0.0", () => {
-    process.stdout.write(`WeMail docs listening on http://0.0.0.0:${port}\n`);
+    process.stdout.write(`WeMail docs listening on http://0.0.0.0:${port}${downloadProxy ? ` (downloads proxied to ${downloadProxy})` : ""}\n`);
   });
   const shutdown = () => server.close(() => process.exit(0));
   process.once("SIGTERM", shutdown);
