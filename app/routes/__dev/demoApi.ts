@@ -110,7 +110,7 @@ const SENT_MERGED_EMAILS: Email[] = [
 		id: "s2",
 		folder_id: "已发送",
 		sender: "我",
-		recipient: "产品组全员@rcrai.com",
+		recipient: "产品组全员@example.com",
 		subject: "Q4 排期同步（网页版发出）",
 		date: at(30, 16),
 		snippet: "本周已通过公司 Web App 邮箱发出。",
