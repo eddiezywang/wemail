@@ -167,3 +167,4 @@ workspace/cache/
 # Deployment-specific support service is maintained outside the open client.
 /services/wemail-support/
 /electron-builder.yml
+/.pi/
