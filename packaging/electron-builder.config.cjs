@@ -40,6 +40,9 @@ module.exports = {
     "!scripts/**",
     "!docker/**",
   ],
+  // Chromium UI strings (context menus, scrollbars…): the app ships zh-CN and
+  // en-US only. 55 locale files → 2 saves ~45 MB.
+  electronLanguages: ["zh-CN", "en-US"],
   extraResources: [
     { from: "licenses/third-party", to: "licenses/third-party" },
     { from: "LICENSE", to: "licenses/LICENSE" },

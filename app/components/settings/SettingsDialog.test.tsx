@@ -167,6 +167,19 @@ describe("SettingsDialog", () => {
 		expect(screen.getAllByText("新发件人").length).toBeGreaterThan(0);
 	});
 
+	it("uses the account display typography for both Account and Personalization titles", async () => {
+		vi.mocked(useCurrentAccount).mockReturnValue({
+			data: { account: { id: "acct-1", emailAddress: "user@example.com" } },
+			isLoading: false,
+		} as unknown as ReturnType<typeof useCurrentAccount>);
+		useUIStore.getState().openSettings("account");
+		renderWithClient(<MemoryRouter><SettingsDialog /></MemoryRouter>);
+
+		expect(await screen.findByRole("heading", { name: "账户", level: 2 })).toHaveClass("font-serif-display", "text-panel-title");
+		await userEvent.setup().click(screen.getByTestId("settings-nav-ai"));
+		expect(await screen.findByRole("heading", { name: "个性化", level: 2 })).toHaveClass("font-serif-display", "text-panel-title");
+	});
+
 	it("integrates AI usage into account instead of a separate navigation item", async () => {
 		vi.mocked(useCurrentAccount).mockReturnValue({
 			data: {

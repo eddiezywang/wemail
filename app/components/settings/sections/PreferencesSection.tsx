@@ -35,7 +35,7 @@ export function PreferencesSection() {
 	return (
 		<div className="space-y-4">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">用户偏好</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">用户偏好</h2>
 				<p className="text-xs text-ink-3">
 					管理窗口行为等个性化偏好。
 				</p>

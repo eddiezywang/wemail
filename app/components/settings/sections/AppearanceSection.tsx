@@ -4,13 +4,14 @@
 
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { useTheme, type Theme } from "~/hooks/useTheme";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 
 export function AppearanceSection() {
 	const { theme, setTheme } = useTheme();
 	return (
 		<div className="space-y-4">
 			<div>
-				<h2 className="text-base font-semibold text-ink mb-1">外观</h2>
+				<SettingsSectionTitle className="mb-1">外观</SettingsSectionTitle>
 				<p className="text-xs text-ink-3">
 					选择 WeMail 的显示方式。邮件正文始终保持独立的可读表面。
 				</p>

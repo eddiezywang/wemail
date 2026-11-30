@@ -25,6 +25,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { getUserFacingError } from "~/lib/user-facing-error";
 import api, { type AccountCurrentResponse } from "~/services/api";
+import { SettingsSectionTitle } from "../SettingsSectionTitle";
 import { AiUsageSection } from "./AiUsageSection";
 
 interface AccountSectionProps {
@@ -98,9 +99,7 @@ export function AccountSection({
 	return (
 		<>
 			<div className="space-y-5">
-				<h2 className="font-serif-display text-xl font-semibold text-ink">
-					账户
-				</h2>
+				<SettingsSectionTitle>账户</SettingsSectionTitle>
 
 				<section aria-labelledby="active-mailbox-title">
 					<h3 id="active-mailbox-title" className="mb-2 text-xs text-ink-3">

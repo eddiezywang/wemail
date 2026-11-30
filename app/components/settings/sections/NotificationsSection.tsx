@@ -26,7 +26,7 @@ export function NotificationsSection() {
 	return (
 		<div className="space-y-5">
 			<div>
-				<h2 className="mb-1 text-base font-semibold text-ink">通知</h2>
+				<h2 className="mb-1 text-title font-semibold text-ink">通知</h2>
 				<p className="text-xs leading-5 text-ink-3">
 					新邮件提醒默认开启，你可以按需要关闭或保持静音。
 				</p>
