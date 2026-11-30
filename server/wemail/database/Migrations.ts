@@ -268,6 +268,11 @@ const migrations: readonly MailDatabaseMigration[] = [
     addColumnIfMissing(db, "mail_outbox_items", "reply_message_id", "TEXT");
     addColumnIfMissing(db, "mail_outbox_items", "reply_references_json", "TEXT");
   } },
+  { version: 25, name: "mail-message-sender-name", up(db) {
+    // Display name parsed from the IMAP ENVELOPE at sync time — the list UI
+    // shows it without a detail-open round trip.
+    addColumnIfMissing(db, "mail_messages", "sender_name", "TEXT");
+  } },
 ];
 
 export const MAIL_DATABASE_MIGRATION_VERSION = migrations.length;

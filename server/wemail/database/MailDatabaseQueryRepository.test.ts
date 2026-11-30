@@ -54,6 +54,58 @@ test("mail snapshots retain platform status only through the injected edition st
   }
 });
 
+test("search results map snoozedUntil (projection must include snoozed_until_ms)", () => {
+  // Regression: the search SELECT once missed snoozed_until_ms while the shared
+  // toSummary treats a missing (undefined) value as set → RangeError: Invalid
+  // time value. SummaryRow now requires the column (nullable) so a projection
+  // gap is a type error, and this pins the runtime behavior.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "wemail-search-snoozed-"));
+  const db = createMailDatabase(path.join(directory, "wemail.sqlite"));
+  try {
+    const writer = new MailDatabaseWriter(db);
+    const now = new Date().toISOString();
+    writer.configureAccount({
+      account: {
+        id: "account-1",
+        emailAddress: "me@example.test",
+        imap: { host: "imap.example.test", port: 993, secure: true, username: "me@example.test" },
+        smtp: { host: "smtp.example.test", port: 465, secure: true, username: "me@example.test" },
+        createdAt: now,
+        updatedAt: now,
+      },
+      credentialRef: "credential:account-1",
+      credentialGeneration: 1,
+    });
+    const message: MailMessage = {
+      id: "message-snoozed",
+      accountId: "account-1",
+      folder: "INBOX",
+      messageId: "<message-snoozed@example.test>",
+      from: { email: "sender@example.test" },
+      to: [{ email: "me@example.test" }],
+      cc: [],
+      bcc: [],
+      subject: "snoozed searchable subject",
+      snippet: "Snippet",
+      receivedAt: "2026-08-04T00:00:00.000Z",
+      hasAttachments: false,
+      attachments: [],
+      flags: { seen: false, flagged: false, answered: false, draft: false },
+      sync: { uid: 2, uidValidity: 1, internalDate: "2026-08-04T00:00:00.000Z" },
+    };
+    writer.persistMetadata({ accountId: "account-1", origin: "bootstrap", messages: [message] });
+    db.prepare("UPDATE mail_messages SET snoozed_until_ms = ? WHERE public_id = ?")
+      .run(BigInt(new Date("2026-09-01T00:00:00.000Z").getTime()), message.id);
+    const queries = new MailDatabaseQueryRepository(db);
+    const hits = queries.search({ accountId: "account-1", query: "searchable" });
+    assert.equal(hits.messages.length, 1);
+    assert.equal(hits.messages[0].snoozedUntil, "2026-09-01T00:00:00.000Z");
+  } finally {
+    db.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("mail search clamps page sizes to the 100-item guard while list honors larger pages", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "wemail-large-page-"));
   const db = createMailDatabase(path.join(directory, "wemail.sqlite"));

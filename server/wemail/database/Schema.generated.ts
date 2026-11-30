@@ -134,6 +134,7 @@ CREATE TABLE mail_messages (
   subject TEXT NOT NULL,
   snippet TEXT NOT NULL DEFAULT '',
   sender_preview TEXT NOT NULL DEFAULT '',
+  sender_name TEXT,
   recipient_preview TEXT NOT NULL DEFAULT '',
   sent_at_ms INTEGER,
   received_at_ms INTEGER NOT NULL,
