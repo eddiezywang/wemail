@@ -116,6 +116,11 @@ test("proxies known download artifacts to the configured feed and leaves the res
       response.end(request.method === "HEAD" ? undefined : "EXE");
       return;
     }
+    if (request.url === "/downloads/latest/WeMail-portable-win-x64.zip") {
+      response.writeHead(200, { "Content-Type": "application/zip", "Content-Length": "4" });
+      response.end(request.method === "HEAD" ? undefined : "ZIP!");
+      return;
+    }
     response.writeHead(404);
     response.end("nope");
   });
@@ -147,6 +152,10 @@ test("proxies known download artifacts to the configured feed and leaves the res
     assert.deepEqual(await manifest.json(), { version: "9.9.9", source: "feed" });
     const unknown = await get("/downloads/latest/WeMail-9.9.9-portable.exe");
     assert.equal(unknown.status, 404);
+    // the unversioned portable zip is proxied at its own feed path
+    const portable = await get("/downloads/latest/WeMail-portable-win-x64.zip");
+    assert.equal(portable.status, 200);
+    assert.equal(await portable.text(), "ZIP!");
     // a mapped name the feed does not have (yet) falls back to the static root,
     // so a staged rollout or a missing dmg still serves whatever the site ships
     await writeFile(path.join(rootDir, "downloads", "latest", "WeMail-9.9.9-x64.dmg"), "LOCAL-DMG");
