@@ -391,16 +391,41 @@ export function pruneRuntimeDependencies(modulesDirectory) {
     ["pdfjs-dist", "build"],
     ["pdfjs-dist", "web"],
     ["pdfjs-dist", "types"],
+    // pdf-parse imports pdfjs-dist/legacy/build/pdf.mjs — legacy/build stays;
+    // the legacy web viewer and image_decoders are not loaded server-side.
+    ["pdfjs-dist", "legacy", "web"],
+    ["pdfjs-dist", "legacy", "image_decoders"],
     ["pdf-parse", "bin"],
     ["pdf-parse", "dist", "pdf-parse", "cjs"],
     ["pdf-parse", "dist", "pdf-parse", "web"],
     ["pdf-parse", "dist", "worker"],
+    // echarts: the renderer imports lib/ but Vite bundles it into
+    // build/client; the server only reads dist/echarts.min.js as text
+    // (DesignRenderer). lib/, types/, theme/, i18n/ are dead at runtime.
+    ["echarts", "lib"],
+    ["echarts", "types"],
+    ["echarts", "theme"],
+    ["echarts", "i18n"],
+    ["echarts", "extension"],
+    ["echarts", "ssr"],
   ];
   for (const parts of removableDirectories) {
     fs.rmSync(path.join(modulesDirectory, ...parts), { recursive: true, force: true });
   }
+  // Per-package docs/examples/tests never load at runtime.
+  for (const entry of fs.readdirSync(modulesDirectory, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const scopes = entry.name.startsWith("@") || entry.name.startsWith("pi-")
+      ? fs.readdirSync(path.join(modulesDirectory, entry.name), { withFileTypes: true }).filter((c) => c.isDirectory()).map((c) => path.join(entry.name, c.name))
+      : [entry.name];
+    for (const scope of scopes) {
+      for (const dir of ["test", "tests", "__tests__", "docs", "example", "examples", "benchmark", "benchmarks"]) {
+        fs.rmSync(path.join(modulesDirectory, scope, dir), { recursive: true, force: true });
+      }
+    }
+  }
 
-  const removableSuffixes = [".map", ".d.ts", ".d.mts", ".d.cts"];
+  const removableSuffixes = [".map", ".d.ts", ".d.mts", ".d.cts", ".ts", ".md", ".markdown"];
   function walk(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       const fullPath = path.join(directory, entry.name);
