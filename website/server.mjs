@@ -117,8 +117,8 @@ export function createDownloadProxy(origin) {
     [/^\/downloads\/latest\.json$/, () => "/downloads/latest.json"],
     [/^\/downloads\/latest\/WeMail-([0-9][^/]*)-x64\.exe$/, (m) => `/downloads/windows/x64/WeMail-${m[1]}-x64.exe`],
     [/^\/downloads\/latest\/WeMail-([0-9][^/]*)-(arm64|x64)\.(dmg|zip)$/, (m) => `/downloads/mac/${m[2]}/WeMail-${m[1]}-${m[2]}.${m[3]}`],
-    // Unversioned manual-run artifacts (the portable zip) live at the same path on the feed.
-    [/^\/downloads\/latest\/WeMail-portable-win-x64\.zip$/, () => "/downloads/latest/WeMail-portable-win-x64.zip"],
+    // The portable zip carries no version; the feed keeps it beside the installer.
+    [/^\/downloads\/latest\/WeMail-portable-win-x64\.zip$/, () => "/downloads/windows/x64/WeMail-portable-win-x64.zip"],
   ];
   return async (request, response, requestPath) => {
     let upstream = null;

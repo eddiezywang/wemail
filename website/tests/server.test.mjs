@@ -116,7 +116,7 @@ test("proxies known download artifacts to the configured feed and leaves the res
       response.end(request.method === "HEAD" ? undefined : "EXE");
       return;
     }
-    if (request.url === "/downloads/latest/WeMail-portable-win-x64.zip") {
+    if (request.url === "/downloads/windows/x64/WeMail-portable-win-x64.zip") {
       response.writeHead(200, { "Content-Type": "application/zip", "Content-Length": "4" });
       response.end(request.method === "HEAD" ? undefined : "ZIP!");
       return;
