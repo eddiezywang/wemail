@@ -29,6 +29,7 @@ import {
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { formatDetailDate } from "~/lib/utils";
+import { mailReceiptLabel } from "~/components/wemail/MailReceiptStatus";
 import type { Email } from "~/types";
 
 export interface MessageSenderBarActions {
@@ -87,8 +88,16 @@ export default function MessageSenderBar({
 
 			<div className="min-w-0 flex-1 select-text">
 				<div className="flex min-w-0 items-baseline justify-between gap-3 pr-[9rem]">
-					<div className="truncate text-body font-semibold tracking-[-0.005em] text-ink">
-						{displayName}
+					<div className="flex min-w-0 items-baseline gap-2">
+						<span className="truncate text-body font-semibold tracking-[-0.005em] text-ink">
+							{displayName}
+						</span>
+						{(() => {
+							const receiptLabel = mailReceiptLabel(email.receipt);
+							return receiptLabel ? (
+								<span data-testid="mail-receipt-status" className="shrink-0 text-xs text-ink-3">{receiptLabel}</span>
+							) : null;
+						})()}
 					</div>
 					<time
 						dateTime={email.date}

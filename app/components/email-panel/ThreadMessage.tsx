@@ -39,6 +39,7 @@ import {
 	formatShortDate,
 	stripHtml,
 } from "~/lib/utils";
+import { mailReceiptLabel } from "~/components/wemail/MailReceiptStatus";
 import type { Email } from "~/types";
 
 interface ThreadMessageProps {
@@ -146,6 +147,12 @@ export default function ThreadMessage({
 							</span>
 							<div className="flex items-center gap-2 shrink-0">
 								{isDraft && <DraftBadge />}
+								{(() => {
+									const receiptLabel = mailReceiptLabel(email.receipt);
+									return receiptLabel ? (
+										<span data-testid="mail-receipt-status" className="text-xs text-ink-3">{receiptLabel}</span>
+									) : null;
+								})()}
 								<span className="text-xs text-ink-3">
 									{formatDetailDate(email.date)}
 								</span>
@@ -182,6 +189,12 @@ export default function ThreadMessage({
 						</div>
 					</div>
 					<div className="flex items-center gap-1 shrink-0">
+						{(() => {
+							const receiptLabel = mailReceiptLabel(email.receipt);
+							return receiptLabel ? (
+								<span data-testid="mail-receipt-status" className="mr-1 text-xs text-ink-3">{receiptLabel}</span>
+							) : null;
+						})()}
 						<span className="text-xs text-ink-3">
 							{formatShortDate(email.date)}
 						</span>

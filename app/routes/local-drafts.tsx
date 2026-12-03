@@ -63,6 +63,7 @@ export default function LocalDraftsRoute() {
 								recipient: formatAddresses(draft.to), cc: formatAddresses(draft.cc), bcc: formatAddresses(draft.bcc),
 								date: draft.updatedAt, read: true, starred: false, body: draft.bodyHtml || plainTextToHtml(draft.bodyText),
 								in_reply_to: draft.originalEmailId ?? null,
+								...(draft.requestReadReceipt ? { requestReadReceipt: true } : {}),
 							},
 						})}>
 							<div className="text-sm font-medium text-ink">{draft.subject || "（无主题）"}</div>

@@ -65,6 +65,10 @@ export interface Email {
 	snoozedUntil?: string;
 	isAutoReply?: boolean;
 	autoReplyUntil?: string;
+	/** Read/delivery receipt status for sent mail (MDN/DSN correlation). */
+	receipt?: import("../../shared/wemail/mail").MailReceiptStatus;
+	/** Restored from a saved draft when it was composed with a receipt request. */
+	requestReadReceipt?: boolean;
 	invoiceDetected?: boolean;
 	invoiceStatusTag?: string | null;
 	invoiceStatusState?: import("../../shared/wemail/invoice").InvoiceMailState | null;

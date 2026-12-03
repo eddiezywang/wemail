@@ -18,6 +18,7 @@ import type {
 } from "../../../shared/wemail/mailDatabaseProtocol.js";
 import { MailDatabaseDeliveryResultSchema } from "../../../shared/wemail/mailDatabaseProtocol.js";
 import type { EmbeddedMessageSummary, MailAttachment, MailDraftRecord, MailMessage, WemailAddress, WemailDeliveryResult } from "../../../shared/wemail/mail.js";
+import type { MailAttachment, MailDraftRecord, MailMessage, MailReceiptStatus, WemailAddress, WemailDeliveryResult } from "../../../shared/wemail/mail.js";
 import type {
   EmailIntelligenceState,
   IntelligenceStatus,
@@ -44,6 +45,16 @@ function parseDeliveryResult(raw: string | null): WemailDeliveryResult | undefin
   try {
     const parsed = MailDatabaseDeliveryResultSchema.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : undefined;
+  } catch { return undefined; }
+}
+
+/** json_object row from the best-receipt subquery → MailReceiptStatus. */
+function parseReceiptJson(raw: string | null): MailReceiptStatus | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as { action?: unknown; received_at_ms?: unknown };
+    if (typeof parsed.action !== "string" || typeof parsed.received_at_ms !== "number") return undefined;
+    return { action: parsed.action as MailReceiptStatus["action"], receivedAt: new Date(parsed.received_at_ms).toISOString() };
   } catch { return undefined; }
 }
 
@@ -78,6 +89,7 @@ interface SummaryRow {
   auto_reply_until: string | null;
   folder_path: string | null;
   snoozed_until_ms: bigint | null;
+  receipt_json: string | null;
 }
 
 interface DraftRow {
@@ -91,6 +103,7 @@ interface DraftRow {
   body_html: string | null;
   created_at_ms: bigint;
   updated_at_ms: bigint;
+  request_read_receipt: bigint | null;
 }
 
 export interface MailDatabaseQueryRepositoryOptions {
@@ -400,6 +413,13 @@ export class MailDatabaseQueryRepository {
       `messages.deleted_at_ms IS NULL`,
     ];
     bindings.nowMs = Date.now();
+    // MDN/DSN report mails are receipts, not inbox mail: hidden from the
+    // default inbox list (and its counts) while the row stays for audit.
+    // Folder views (sent/trash/search) keep them.
+    if (this.suppressesReports(account.id, params)) clauses.push(`NOT EXISTS (
+      SELECT 1 FROM mail_receipt_events receipt
+      WHERE receipt.source_message_id = messages.id
+    )`);
     if (params.scope === "snoozed") {
       clauses.push("messages.snoozed_until_ms > @nowMs");
     } else if (params.scope !== "all" && !params.allMail) {
@@ -484,7 +504,14 @@ export class MailDatabaseQueryRepository {
         messages.auto_reply_until,
         COALESCE((SELECT flags_bits FROM mail_message_instances WHERE id = messages.primary_instance_id), 0) AS flags_bits,
         messages.snoozed_until_ms,
-        folders.remote_path AS folder_path
+        folders.remote_path AS folder_path,
+        (SELECT json_object('action', receipt.action, 'received_at_ms', receipt.received_at_ms)
+          FROM mail_receipt_events receipt
+          WHERE receipt.original_message_id = messages.id
+          ORDER BY CASE receipt.action
+            WHEN 'displayed' THEN 0 WHEN 'failed' THEN 1 WHEN 'delivered' THEN 2
+            ELSE 3 END, receipt.received_at_ms ASC
+          LIMIT 1) AS receipt_json
       ${fromSql}
       JOIN mail_messages messages ON messages.id = source.message_id
       JOIN mail_accounts accounts ON accounts.id = messages.account_id
@@ -777,7 +804,14 @@ export class MailDatabaseQueryRepository {
         messages.auto_reply_until,
         messages.snoozed_until_ms,
         COALESCE((SELECT flags_bits FROM mail_message_instances WHERE id = messages.primary_instance_id), 0) AS flags_bits,
-        folders.remote_path AS folder_path
+        folders.remote_path AS folder_path,
+        (SELECT json_object('action', search_receipt.action, 'received_at_ms', search_receipt.received_at_ms)
+          FROM mail_receipt_events search_receipt
+          WHERE search_receipt.original_message_id = messages.id
+          ORDER BY CASE search_receipt.action
+            WHEN 'displayed' THEN 0 WHEN 'failed' THEN 1 WHEN 'delivered' THEN 2
+            ELSE 3 END, search_receipt.received_at_ms ASC
+          LIMIT 1) AS receipt_json
       FROM mail_messages messages
       ${ftsParts.length > 0
         ? "JOIN mail_search_fts ON mail_search_fts.rowid = messages.id"
@@ -878,6 +912,7 @@ export class MailDatabaseQueryRepository {
     const embeddedMessages = this.embeddedMessages(row.id);
     const headers = this.headers(row.id);
     const delivery = parseDeliveryResult(row.delivery_json);
+    const receipt = this.bestReceipt(row.id);
     const archive = this.db.prepare(`SELECT state FROM mail_jobs WHERE job_kind = 'mail.sent.archive' AND subject_public_id = ? ORDER BY id DESC LIMIT 1`).get(publicId) as { state: string } | undefined;
     // A provider metadata upsert may leave a non-empty snippet while the
     // content row is still an empty `ready` placeholder. Do not expose that
@@ -913,6 +948,7 @@ export class MailDatabaseQueryRepository {
       cc: addresses.cc,
       bcc: addresses.bcc,
       ...(delivery ? { delivery } : {}),
+      ...(receipt ? { receipt } : {}),
       subject: row.subject,
       snippet: row.snippet,
       ...(row.text_plain !== null ? { bodyText: row.text_plain } : {}),
@@ -1293,6 +1329,12 @@ export class MailDatabaseQueryRepository {
     const { fromSql, whereSql, bindings } = this.listSource(params, accountId);
     const clauses = ["count_messages.deleted_at_ms IS NULL"];
     bindings.nowMs = Date.now();
+    // Keep list rows and their counts consistent: receipts hidden from the
+    // default inbox must not count toward its total/unread either.
+    if (this.suppressesReports(accountId, params)) clauses.push(`NOT EXISTS (
+      SELECT 1 FROM mail_receipt_events count_receipt
+      WHERE count_receipt.source_message_id = count_messages.id
+    )`);
     if (params.scope === "snoozed") {
       clauses.push("count_messages.snoozed_until_ms > @nowMs");
     } else if (params.scope !== "all" && !params.allMail) {
@@ -1347,7 +1389,39 @@ export class MailDatabaseQueryRepository {
     return { total: Number(row.total), unread: Number(row.unread) };
   }
 
+  /**
+   * True for the default inbox listings (no folder scope, or a folder scope
+   * resolving to the inbox role): receipts hidden there must not surface as
+   * normal unread mail. Snoozed and non-inbox folder scopes keep the rows.
+   */
+  private suppressesReports(accountId: bigint, params: MailCoreListParams): boolean {
+    if (params.scope === "snoozed") return false;
+    if (!params.folder) return true;
+    const row = this.db.prepare(
+      "SELECT role FROM mail_folders WHERE account_id = ? AND remote_path = ?",
+    ).get(accountId, params.folder) as { role: string } | undefined;
+    return row?.role === "inbox";
+  }
+
+  /** Best receipt event correlated to a message (displayed > failed > delivered > rest). */
+  private bestReceipt(messageRowId: bigint): MailReceiptStatus | undefined {
+    const row = this.db.prepare(`
+      SELECT action, received_at_ms FROM mail_receipt_events
+      WHERE original_message_id = ?
+      ORDER BY CASE action
+        WHEN 'displayed' THEN 0 WHEN 'failed' THEN 1 WHEN 'delivered' THEN 2
+        ELSE 3 END, received_at_ms ASC
+      LIMIT 1
+    `).get(messageRowId) as { action: string; received_at_ms: bigint } | undefined;
+    if (!row) return undefined;
+    return {
+      action: row.action as MailReceiptStatus["action"],
+      receivedAt: new Date(Number(row.received_at_ms)).toISOString(),
+    };
+  }
+
   private toSummary(row: SummaryRow): MailCoreMessageSummary {
+    const receipt = parseReceiptJson(row.receipt_json);
     return {
       id: row.public_id,
       accountId: row.account_public_id,
@@ -1376,6 +1450,7 @@ export class MailDatabaseQueryRepository {
         : {}),
       ...(row.auto_reply_reason !== null ? { isAutoReply: true } : {}),
       ...(row.auto_reply_until !== null ? { autoReplyUntil: row.auto_reply_until } : {}),
+      ...(receipt ? { receipt } : {}),
     };
   }
 
@@ -1612,7 +1687,8 @@ export class MailDatabaseQueryRepository {
     return this.db.prepare(`
       SELECT drafts.id, drafts.public_id, accounts.public_id AS account_public_id,
         original.public_id AS original_public_id, drafts.subject, drafts.compose_type,
-        drafts.body_text, drafts.body_html, drafts.created_at_ms, drafts.updated_at_ms
+        drafts.body_text, drafts.body_html, drafts.created_at_ms, drafts.updated_at_ms,
+        drafts.request_read_receipt
       FROM mail_drafts drafts
       JOIN mail_accounts accounts ON accounts.id = drafts.account_id
       LEFT JOIN mail_messages original ON original.id = drafts.reply_to_message_id
@@ -1658,6 +1734,7 @@ export class MailDatabaseQueryRepository {
       bodyText: row.body_text ?? "",
       bodyHtml: row.body_html ?? "",
       attachments: [],
+      ...(Number(row.request_read_receipt ?? 0n) === 1 ? { requestReadReceipt: true } : {}),
       status: "draft",
       createdAt: new Date(Number(row.created_at_ms)).toISOString(),
       updatedAt: new Date(Number(row.updated_at_ms)).toISOString(),

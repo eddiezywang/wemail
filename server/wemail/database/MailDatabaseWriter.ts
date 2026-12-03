@@ -1652,8 +1652,8 @@ export class MailDatabaseWriter {
         INSERT INTO mail_drafts (
           public_id, account_id, reply_to_message_id, subject, body_text,
           body_html, compose_type, state, scheduled_at_ms, client_revision,
-          created_at_ms, updated_at_ms, row_version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'editing', NULL, 1, ?, ?, 1)
+          created_at_ms, updated_at_ms, row_version, request_read_receipt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'editing', NULL, 1, ?, ?, 1, ?)
         ON CONFLICT(public_id) DO UPDATE SET
           reply_to_message_id = excluded.reply_to_message_id,
           subject = excluded.subject,
@@ -1664,6 +1664,7 @@ export class MailDatabaseWriter {
           scheduled_at_ms = NULL,
           client_revision = mail_drafts.client_revision + 1,
           updated_at_ms = excluded.updated_at_ms,
+          request_read_receipt = excluded.request_read_receipt,
           row_version = mail_drafts.row_version + 1
       `).run(
         publicId,
@@ -1675,6 +1676,7 @@ export class MailDatabaseWriter {
         input.composeType ?? existing?.compose_type ?? (input.originalEmailId ? "reply" : "new"),
         now,
         now,
+        input.requestReadReceipt === true ? 1 : 0,
       );
       const draft = this.db.prepare(
         "SELECT id FROM mail_drafts WHERE public_id = ?",
@@ -1740,7 +1742,7 @@ export class MailDatabaseWriter {
       const existing = this.db.prepare(`
         SELECT outbox.id, outbox.public_id, outbox.message_id_header, outbox.account_id,
           outbox.frozen_subject, outbox.frozen_body_text, outbox.frozen_body_html,
-          outbox.scheduled_at_ms, outbox.reply_source_public_id, outbox.state, drafts.public_id AS draft_public_id
+          outbox.scheduled_at_ms, outbox.reply_source_public_id, outbox.request_read_receipt, outbox.state, drafts.public_id AS draft_public_id
         FROM mail_outbox_items outbox LEFT JOIN mail_drafts drafts ON drafts.id = outbox.draft_id
         WHERE outbox.idempotency_key = ?
       `).get(input.idempotencyKey) as {
@@ -1753,6 +1755,7 @@ export class MailDatabaseWriter {
         frozen_body_html: string | null;
         scheduled_at_ms: bigint | null;
         reply_source_public_id: string | null;
+        request_read_receipt: bigint | null;
         state: "pending" | "leased" | "sending" | "sent" | "failed" | "terminal" | "cancelled";
         draft_public_id: string | null;
       } | undefined;
@@ -1765,6 +1768,7 @@ export class MailDatabaseWriter {
             (existing.frozen_body_text ?? "") !== input.bodyText || (existing.frozen_body_html ?? "") !== input.bodyHtml ||
             existing.draft_public_id !== (input.draftId ?? null) ||
             existing.reply_source_public_id !== replySource ||
+            Number(existing.request_read_receipt ?? 0n) !== (input.requestReadReceipt === true ? 1 : 0) ||
             (existing.scheduled_at_ms === null ? null : Number(existing.scheduled_at_ms)) !== (input.scheduledAt ? Date.parse(input.scheduledAt) : null) ||
             !(["to", "cc", "bcc"] as const).every((kind) => sameJson(recipients[kind], normalize(input[kind])))) {
           throw new Error("idempotency-key-conflict");
@@ -1811,9 +1815,10 @@ export class MailDatabaseWriter {
           scheduled_at_ms, attempt_count, max_attempts, available_at_ms,
           lease_owner, lease_expires_at_ms, smtp_recovery_id,
           message_id_header, last_error_code, created_at_ms, updated_at_ms,
-          row_version, reply_source_public_id, reply_message_id, reply_references_json
+          row_version, reply_source_public_id, reply_message_id, reply_references_json,
+          request_read_receipt
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, 3, ?, NULL, NULL,
-          ?, ?, NULL, ?, ?, 1, ?, ?, ?)
+          ?, ?, NULL, ?, ?, 1, ?, ?, ?, ?)
       `).run(
         publicId,
         draft?.id ?? null,
@@ -1831,6 +1836,7 @@ export class MailDatabaseWriter {
         replySource,
         replyMessageId,
         replyMessageId ? JSON.stringify(replyReferences) : null,
+        input.requestReadReceipt === true ? 1 : 0,
       );
       this.replaceRecipients(
         "mail_outbox_recipients",
@@ -1990,7 +1996,7 @@ export class MailDatabaseWriter {
         SELECT outbox.id, outbox.public_id, outbox.frozen_subject,
           outbox.frozen_body_text, outbox.frozen_body_html,
           outbox.message_id_header, outbox.attempt_count, outbox.max_attempts,
-          outbox.reply_message_id, outbox.reply_references_json
+          outbox.reply_message_id, outbox.reply_references_json, outbox.request_read_receipt
         FROM mail_outbox_items outbox
         JOIN mail_accounts accounts ON accounts.id = outbox.account_id
         WHERE accounts.public_id = ? AND outbox.state = 'pending'
@@ -2007,6 +2013,7 @@ export class MailDatabaseWriter {
         max_attempts: bigint;
         reply_message_id: string | null;
         reply_references_json: string | null;
+        request_read_receipt: bigint | null;
       } | undefined;
       if (!row) return null;
       const claimed = this.db.prepare(`
@@ -2031,6 +2038,7 @@ export class MailDatabaseWriter {
           bodyText: row.frozen_body_text ?? "",
           bodyHtml: row.frozen_body_html ?? "",
           attachments: [],
+          ...(Number(row.request_read_receipt ?? 0n) === 1 ? { requestReadReceipt: true } : {}),
           ...(row.reply_message_id ? { smtpInReplyTo: row.reply_message_id, smtpReferences: references } : {}),
         },
         messageIdHeader: row.message_id_header,
@@ -2931,6 +2939,7 @@ export class MailDatabaseWriter {
 
     this.replaceAddresses(canonical.id, message);
     this.replaceHeaders(canonical.id, message);
+    if (message.report) this.recordReceiptEvent(accountId, message, canonical.id);
     const inlineImagePublicIds = this.upsertAttachments(
       canonical.id,
       canonical.public_id,
@@ -2952,6 +2961,46 @@ export class MailDatabaseWriter {
       changed,
       inlineImagePublicIds,
     };
+  }
+
+  /**
+   * Record an MDN/DSN receipt event for an inbound report mail. Correlates
+   * `Original-Message-ID` (case-insensitive, `<>` stripped) against messages
+   * in the account's sent folder; uncorrelated reports still get a row so the
+   * mail itself stays suppressed from the inbox (source_message_id is unique,
+   * so re-syncs are idempotent).
+   */
+  private recordReceiptEvent(accountId: bigint, message: MailMessage, sourceMessageRowId: bigint): void {
+    const report = message.report!;
+    let originalMessageId: bigint | null = null;
+    if (report.originalMessageId) {
+      // Normalize here too: the parser strips `<>` and lowercases, but the
+      // field can also arrive through schema-validated callers (MCP, tests).
+      const key = report.originalMessageId.trim().replace(/^</, "").replace(/>$/, "").trim().toLowerCase();
+      const row = this.db.prepare(`
+        SELECT messages.id FROM mail_messages messages
+        JOIN mail_folders folders ON folders.id = messages.primary_folder_id
+        WHERE messages.account_id = ? AND folders.role = 'sent'
+          AND messages.deleted_at_ms IS NULL
+          AND messages.rfc_message_id IN (?, ?)
+        LIMIT 1
+      `).get(accountId, `<${key}>`, key) as { id: bigint } | undefined;
+      originalMessageId = row?.id ?? null;
+    }
+    this.db.prepare(`
+      INSERT OR IGNORE INTO mail_receipt_events (
+        public_id, account_id, original_message_id, kind, action,
+        received_at_ms, source_message_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      stablePublicId("receipt", `${message.accountId}\0${message.id}`),
+      accountId,
+      originalMessageId,
+      report.kind,
+      report.action ?? null,
+      parseTimestampMs(message.receivedAt, Date.now()),
+      sourceMessageRowId,
+    );
   }
 
   private requireAccount(publicId: string): bigint {
@@ -3959,7 +4008,8 @@ export class MailDatabaseWriter {
     const row = this.db.prepare(`
       SELECT drafts.id, drafts.public_id, accounts.public_id AS account_public_id,
         original.public_id AS original_public_id, drafts.subject, drafts.compose_type,
-        drafts.body_text, drafts.body_html, drafts.created_at_ms, drafts.updated_at_ms
+        drafts.body_text, drafts.body_html, drafts.created_at_ms, drafts.updated_at_ms,
+        drafts.request_read_receipt
       FROM mail_drafts drafts
       JOIN mail_accounts accounts ON accounts.id = drafts.account_id
       LEFT JOIN mail_messages original ON original.id = drafts.reply_to_message_id
@@ -3975,6 +4025,7 @@ export class MailDatabaseWriter {
       body_html: string | null;
       created_at_ms: bigint;
       updated_at_ms: bigint;
+      request_read_receipt: bigint | null;
     } | undefined;
     if (!row) throw new Error(`draft-not-found:${publicId}`);
     const recipients = this.recipients("mail_draft_recipients", "draft_id", row.id);
@@ -3990,6 +4041,7 @@ export class MailDatabaseWriter {
       bodyText: row.body_text ?? "",
       bodyHtml: row.body_html ?? "",
       attachments: [],
+      ...(Number(row.request_read_receipt ?? 0n) === 1 ? { requestReadReceipt: true } : {}),
       status: "draft",
       createdAt: new Date(Number(row.created_at_ms)).toISOString(),
       updatedAt: new Date(Number(row.updated_at_ms)).toISOString(),

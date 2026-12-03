@@ -294,6 +294,28 @@ const migrations: readonly MailDatabaseMigration[] = [
       message_id TEXT
     ) STRICT;`);
   } },
+  { version: 28, name: "mail-receipt-events", up(db) {
+    // RFC 3798 MDN / RFC 3464 DSN receipts, one row per inbound report mail.
+    // `original_message_id` is the correlated sent message (NULL when the
+    // report carried no parsable `Original-Message-ID`); `source_message_id`
+    // is the report mail itself, kept for audit and inbox suppression.
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS mail_receipt_events (
+        id INTEGER PRIMARY KEY,
+        public_id TEXT NOT NULL UNIQUE,
+        account_id INTEGER NOT NULL REFERENCES mail_accounts(id) ON DELETE CASCADE,
+        original_message_id INTEGER REFERENCES mail_messages(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('mdn','dsn')),
+        action TEXT CHECK (action IN ('displayed','deleted','processed','delivered','failed')),
+        received_at_ms INTEGER NOT NULL,
+        source_message_id INTEGER NOT NULL UNIQUE REFERENCES mail_messages(id) ON DELETE CASCADE
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS idx_mail_receipt_events_original
+        ON mail_receipt_events(account_id, original_message_id);
+    `);
+    addColumnIfMissing(db, "mail_outbox_items", "request_read_receipt", "INTEGER NOT NULL DEFAULT 0");
+    addColumnIfMissing(db, "mail_drafts", "request_read_receipt", "INTEGER NOT NULL DEFAULT 0");
+  } },
 ];
 
 export const MAIL_DATABASE_MIGRATION_VERSION = migrations.length;

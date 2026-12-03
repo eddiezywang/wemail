@@ -16,6 +16,8 @@ import SenderAvatar, { useSenderLabel } from "~/components/wemail/SenderAvatar";
 import { Checkbox } from "~/components/ui/checkbox";
 import type { MailMenuAnchor } from "./MailContextMenu";
 import { TagPin, type TagPinVariant } from "./TagPin";
+import { MailReceiptChip } from "./MailReceiptStatus";
+import type { MailReceiptStatus } from "../../../shared/wemail/mail";
 
 export type MailItemAIStatus = "summarized" | "pending" | "none";
 
@@ -39,6 +41,8 @@ export interface MailItemProps {
 	date: string | Date;
 	/** Present-and-past ⇒ row renders the 稍后回来 (back from later) label. */
 	snoozedUntil?: string;
+	/** Read/delivery receipt status for sent mail (MDN/DSN correlation). */
+	receipt?: MailReceiptStatus;
 	unread?: boolean;
 	/** 自动回复 / 外出自动答复（MIME 头信号），复用现有 meta chip 样式。 */
 	isAutoReply?: boolean;
@@ -142,6 +146,7 @@ function MailItemBase({
 	date,
 	snoozedUntil,
 	isAutoReply,
+	receipt,
 	showAvatar = true,
 	unread,
 	hasAttachment,
@@ -181,6 +186,7 @@ function MailItemBase({
 			稍后回来
 		</span>
 	) : null;
+	const receiptChip = <MailReceiptChip receipt={receipt} />;
 	const renderSignals = () => {
 		if (!hasSignals) return null;
 		return (
@@ -309,6 +315,7 @@ function MailItemBase({
 								{renderHighlightedText(subject, highlightTerms)}
 						</span>
 						{backFromLaterLabel}
+						{receiptChip}
 						<span className="mail-item-signals-inline contents">{renderSignals()}</span>
 						<div className="pointer-events-none relative shrink-0">
 							<span className={`text-meta tabular-nums transition-opacity ${unread ? "text-ink-2" : "text-ink-3"} ${onToggleStar || onArchive || onDelete || onToggleRead ? isHovered ? "opacity-0" : "" : ""}`}>
@@ -344,6 +351,7 @@ function MailItemBase({
 								{renderHighlightedText(subject, highlightTerms)}
 							</div>
 							{backFromLaterLabel}
+							{receiptChip}
 							{renderSignals()}
 					</div>
 				</div>
@@ -426,6 +434,7 @@ function mailItemPropsEqual(prev: MailItemProps, next: MailItemProps): boolean {
 		prev.snippet === next.snippet &&
 		prev.date === next.date &&
 		prev.snoozedUntil === next.snoozedUntil &&
+		prev.receipt === next.receipt &&
 		prev.showAvatar === next.showAvatar &&
 		prev.highlightTerms === next.highlightTerms &&
 		prev.style?.top === next.style?.top &&

@@ -160,6 +160,7 @@ export class McpOperationService {
       bodyText: typeof input.bodyText === "string" ? input.bodyText : stored?.bodyText ?? "",
       bodyHtml: typeof input.bodyHtml === "string" ? input.bodyHtml : stored?.bodyHtml ?? "",
       attachments,
+      ...(input.requestReadReceipt === true || stored?.requestReadReceipt === true ? { requestReadReceipt: true } : {}),
     };
     return this.prepare({
       accountId: context.accountId,
@@ -291,6 +292,7 @@ export class McpOperationService {
         bodyText: draft.bodyText,
         bodyHtml: draft.bodyHtml,
         attachments: [],
+        ...(draft.requestReadReceipt === true ? { requestReadReceipt: true } : {}),
         idempotencyKey: `mcp-send:${operation.id}`,
         ...(typeof prepared.draftId === "string" ? { draftId: prepared.draftId } : {}),
       });

@@ -2124,6 +2124,7 @@ export function MessageListView({
 								onToggleStar={toggleStar}
 								snoozedUntil={row.email.snoozedUntil}
 								isAutoReply={row.email.isAutoReply === true}
+							receipt={row.email.receipt}
 								onClick={handleSelectEmail}
 								showAvatar={!simple}
 								highlightTerms={highlightTerms}

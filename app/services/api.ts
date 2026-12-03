@@ -1331,6 +1331,10 @@ function mapWemailMessage(
 		...("snoozedUntil" in message && message.snoozedUntil ? { snoozedUntil: message.snoozedUntil } : {}),
 		isAutoReply: message.isAutoReply === true,
 		...(message.autoReplyUntil ? { autoReplyUntil: message.autoReplyUntil } : {}),
+		...("receipt" in message && message.receipt ? { receipt: message.receipt } : {}),
+		...("requestReadReceipt" in message && (message as { requestReadReceipt?: boolean }).requestReadReceipt
+			? { requestReadReceipt: true }
+			: {}),
 	};
 }
 

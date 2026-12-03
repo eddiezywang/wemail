@@ -290,6 +290,7 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 	const [isSavingDraft, setIsSavingDraft] = useState(false);
 	const [isSending, setIsSending] = useState(false);
 	const [attachments, setAttachments] = useState<WemailOutboundAttachment[]>([]);
+	const [requestReadReceipt, setRequestReadReceipt] = useState(false);
 	const [baselineSnapshot, setBaselineSnapshot] = useState("");
 	const lastInitializedOptionsRef = useRef<typeof composeOptions | null>(null);
 	const savedDraftIdRef = useRef<string | undefined>(undefined);
@@ -386,6 +387,7 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 					typeof (attachment as { dataBase64?: unknown }).dataBase64 === "string",
 			);
 		setAttachments(initialAttachments);
+		setRequestReadReceipt(composeOptions.draftEmail?.requestReadReceipt === true);
 		setBaselineSnapshot(composeSnapshot(initialFields, initialAttachments));
 	}, [
 		composeOptions,
@@ -458,6 +460,7 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 		return {
 			...saveInput,
 			to: toAddrs,
+			...(requestReadReceipt ? { requestReadReceipt: true } : {}),
 		};
 	};
 
@@ -485,6 +488,7 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 			bodyText: htmlToPlainText(body),
 			bodyHtml: body,
 			attachments,
+			...(requestReadReceipt ? { requestReadReceipt: true } : {}),
 		};
 	};
 
@@ -682,6 +686,7 @@ export function useComposeForm(mailboxId?: string, _folder?: string) {
 		to, setTo, cc, setCc, bcc, setBcc, showCcBcc, setShowCcBcc,
 		subject, setSubject, body, setBody, error, setError,
 		attachments, addAttachments, removeAttachment,
+		requestReadReceipt, setRequestReadReceipt,
 		isSavingDraft, isSending, formTitle, handleSaveDraft, handleSend,
 		addAttachmentFromFile,
 		maxAttachmentBytes: MAX_ATTACHMENT_BYTES,

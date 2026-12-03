@@ -193,6 +193,8 @@ export interface MailTransport {
     messageId?: string;
     inReplyTo?: string;
     references?: string[];
+    /** Extra MIME headers (e.g. Disposition-Notification-To for MDN requests). */
+    headers?: Record<string, string>;
     text: string;
     html?: string;
     attachDataUrls?: boolean;
@@ -1594,6 +1596,14 @@ export class ImapSmtpMailProvider implements MailProvider {
       messageId: input.smtpMessageId,
       inReplyTo: input.smtpInReplyTo,
       references: input.smtpReferences,
+      // MDN read-receipt request (RFC 3798); nodemailer has no dedicated
+      // option, so the header rides on `headers`.
+      headers: input.requestReadReceipt
+        ? { "Disposition-Notification-To": formatAddress({
+            name: config.displayName,
+            email: config.emailAddress,
+          }) }
+        : undefined,
       text: input.bodyText,
       html: input.bodyHtml || undefined,
       attachDataUrls: true,

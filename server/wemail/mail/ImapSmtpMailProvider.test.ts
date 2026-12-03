@@ -1366,6 +1366,17 @@ test("ImapSmtpMailProvider passes frozen reply headers to SMTP", async () => {
   assert.deepEqual(sent.references, ["<old@example.test>", "<source@example.test>"]);
 });
 
+test("ImapSmtpMailProvider.sendDraft adds the MDN request header only when asked", async () => {
+  const { secrets, accountService } = setupAccount();
+  const sentMime: Array<Record<string, unknown>> = [];
+  const provider = new ImapSmtpMailProvider({ accountService, secrets, imapFactory: () => new FakeImap([]),
+    smtpFactory: () => ({ sendMail: async (options) => { sentMime.push(options as Record<string, unknown>); return { messageId: "sent" }; } }) });
+  await provider.sendDraft({ accountId: "acct-1", to: [{ email: "to@example.test" }], subject: "Receipt", bodyText: "Body", bodyHtml: "", requestReadReceipt: true });
+  await provider.sendDraft({ accountId: "acct-1", to: [{ email: "to@example.test" }], subject: "Plain", bodyText: "Body", bodyHtml: "" });
+  assert.deepEqual(sentMime[0]!.headers, { "Disposition-Notification-To": "me@example.com" });
+  assert.equal(sentMime[1]!.headers, undefined);
+});
+
 test("ImapSmtpMailProvider.sendDraft records a rejected CC as partial delivery", async () => {
   const { secrets, accountService } = setupAccount();
   const logs: string[] = [];

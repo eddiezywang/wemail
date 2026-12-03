@@ -4,6 +4,9 @@ import type {
   MailAttachment,
   MailFlags,
   MailMessage,
+  MailReportAction,
+  MailReportInfo,
+  MailReportKind,
   NormalizeMailFn,
   RawImapMessage,
   WemailAddress,
@@ -105,6 +108,17 @@ async function normalizeMailImpl(
   const id = `${context.accountId}:${context.folder}:${context.uidValidity}:${input.uid}`;
 
   const flags = normalizeFlags(input.flags);
+  // MDN/DSN reports are tiny; skip the extra scan on the >2MB fallback path.
+  const detection = input.source === undefined || source.length > POSTAL_MIME_MAX_SOURCE_CHARS
+    ? { kind: null as MailReportKind | null }
+    : detectReportMessage(topHeaderRecord(source), collectMessageParts(source));
+  const report: MailReportInfo | undefined = detection.kind
+    ? {
+        kind: detection.kind,
+        ...(detection.action ? { action: detection.action } : {}),
+        ...(detection.originalMessageId ? { originalMessageId: detection.originalMessageId } : {}),
+      }
+    : undefined;
 
   // Auto-reply detection is a system path (MIME headers), decided at parse
   // time so the flag persists with the message. The decoded envelope subject
@@ -147,6 +161,7 @@ async function normalizeMailImpl(
     // Transient: inline image bytes for cache pre-seeding. Only attached when
     // non-empty so legacy messages (and the lightweight >2MB path) stay clean.
     ...(inlineImages.length > 0 ? { inlineImages } : {}),
+    ...(report ? { report } : {}),
     flags,
     ...(autoReply.isAutoReply
       ? {
@@ -922,6 +937,120 @@ function walk(node: BodyStructureNode | null | undefined, out: MailAttachment[])
         ? "attachment"
         : null,
   });
+}
+
+/** One decoded MIME part handed to {@link detectReportMessage}. */
+export interface ReportMessagePart {
+  mimeType?: string | null;
+  body?: string | null;
+}
+
+/** Result of {@link detectReportMessage}: `kind: null` when not a report. */
+export interface MailReportDetection {
+  kind: MailReportKind | null;
+  action?: MailReportAction;
+  originalMessageId?: string;
+}
+
+/**
+ * Detect an RFC 3798 MDN (read receipt) or RFC 3464 DSN (delivery status)
+ * report from a message's top headers and decoded `message/*` parts.
+ * Pure: no network, no side-effects.
+ *
+ * A part typed `message/disposition-notification` (inside `multipart/report`
+ * or, as some clients do, `multipart/mixed`) makes the message an MDN;
+ * `message/delivery-status` makes it a DSN. The disposition/action is parsed
+ * from the part body (header-style fields); unknown values yield no action —
+ * the mail is still a report and stays out of the inbox, it just surfaces
+ * no status chip.
+ */
+export function detectReportMessage(
+  // Top-level headers (lowercased-name record). The part types are the
+  // authoritative signal; the header block is accepted for signature
+  // stability and future `report-type` gating.
+  _headers: Record<string, string>,
+  parts: ReportMessagePart[],
+): MailReportDetection {
+  const mdn = parts.find((part) => (part.mimeType ?? "").toLowerCase().trim() === "message/disposition-notification");
+  const dsn = mdn ? undefined : parts.find((part) => (part.mimeType ?? "").toLowerCase().trim() === "message/delivery-status");
+  const body = mdn?.body ?? dsn?.body;
+  if (!body) return { kind: null };
+  const fields = parseReportFields(unfoldHeaders(body));
+  const originalMessageId = normalizeCorrelationKey(fields["original-message-id"]);
+  const action = mdn
+    ? dispositionAction(fields["disposition"])
+    : deliveryAction(fields["action"]);
+  return {
+    kind: mdn ? "mdn" : "dsn",
+    ...(action ? { action } : {}),
+    ...(originalMessageId ? { originalMessageId } : {}),
+  };
+}
+
+/** `Original-Message-ID` correlation key: strip `<>`, trim, lowercase. */
+function normalizeCorrelationKey(value: string | undefined): string | undefined {
+  const stripped = (value ?? "").trim().replace(/^</, "").replace(/>$/, "").trim().toLowerCase();
+  return stripped.length > 0 ? stripped : undefined;
+}
+
+/** `Disposition: manual-action/MDN-sent-automatically; displayed` → token after the last `;`. */
+function dispositionAction(value: string | undefined): MailReportAction | undefined {
+  const token = (value ?? "").split(";").at(-1)?.trim().toLowerCase() ?? "";
+  return token === "displayed" || token === "deleted" || token === "processed" ? token : undefined;
+}
+
+/** RFC 3464 `Action: delivered` / `failed` (first token; suffixes like `, relayed` ignored). */
+function deliveryAction(value: string | undefined): MailReportAction | undefined {
+  const token = (value ?? "").split(/[,(]/)[0]?.trim().toLowerCase() ?? "";
+  return token === "delivered" || token === "failed" ? token : undefined;
+}
+
+/** Unfolded top-level header block as a lowercase-name record (first value wins). */
+export function topHeaderRecord(source: string): Record<string, string> {
+  const headerEnd = findHeaderEnd(source);
+  const unfolded = unfoldHeaders(source.slice(0, headerEnd));
+  const out: Record<string, string> = {};
+  for (const line of unfolded.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon <= 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    if (key && !(key in out)) out[key] = line.slice(colon + 1).trim();
+  }
+  return out;
+}
+
+/** Walk a MIME tree and collect decoded leaf parts with a `message/*` type. */
+export function collectMessageParts(source: string, out: ReportMessagePart[] = []): ReportMessagePart[] {
+  const headerEnd = findHeaderEnd(source);
+  const headers = unfoldHeaders(source.slice(0, headerEnd));
+  const contentType = parseContentType(headers);
+  const body = source.slice(headerEnd);
+  if (contentType.mimeType.startsWith("multipart/") && contentType.params.boundary) {
+    for (const part of splitMultipart(body, contentType.params.boundary)) {
+      collectMessageParts(part, out);
+    }
+    return out;
+  }
+  if (contentType.mimeType.startsWith("message/")) {
+    const encoding = (headers.match(/^Content-Transfer-Encoding:\s*([^\r\n]+)/im)?.[1] ?? "").toLowerCase().trim();
+    out.push({
+      mimeType: contentType.mimeType,
+      body: decodeTransfer(body.replace(/^\r?\n/, ""), encoding, contentType.params.charset),
+    });
+  }
+  return out;
+}
+
+/** Report part body fields (`Final-Recipient:` …) as a lowercase-name record. */
+function parseReportFields(unfolded: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of unfolded.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon <= 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    if (key && !(key in out)) out[key] = line.slice(colon + 1).trim();
+  }
+  return out;
 }
 
 export type { MailMessage, RawImapMessage, NormalizeMailFn };

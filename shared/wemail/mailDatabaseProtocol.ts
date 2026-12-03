@@ -225,6 +225,7 @@ const MailDatabaseDraftBaseSchema = z.object({
   subject: z.string().max(2_000),
   bodyText: z.string().max(2 * 1024 * 1024),
   bodyHtml: z.string().max(4 * 1024 * 1024),
+  requestReadReceipt: z.boolean().optional(),
   // Attachment bytes must be staged into managed blob storage first. They
   // are deliberately forbidden on this ordinary JSON RPC boundary.
   attachments: z.array(z.never()).max(0).optional(),
@@ -417,6 +418,12 @@ const MailDatabaseMessageSchema = z.object({
   }),
   headers: z.record(z.string(), z.string()).optional(),
   snoozedUntil: z.string().optional(),
+  // MDN/DSN detection from the RFC822 source at normalize time.
+  report: z.object({
+    kind: z.enum(["mdn", "dsn"]),
+    action: z.enum(["displayed", "deleted", "processed", "delivered", "failed"]).optional(),
+    originalMessageId: z.string().optional(),
+  }).optional(),
 });
 
 export const MailDatabasePersistMetadataParamsSchema = z.object({

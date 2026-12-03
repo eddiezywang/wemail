@@ -25,6 +25,7 @@ import { TextAaIcon } from "@phosphor-icons/react/TextAa";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
+import { EnvelopeOpenIcon } from "@phosphor-icons/react/EnvelopeOpen";
 import { useParams } from "react-router";
 import { toast } from "sonner";
 import { useComposeForm } from "~/hooks/useComposeForm";
@@ -103,6 +104,8 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 		buildDraftSaveInput,
 		rememberSavedDraft,
 		spellcheckExemptWords,
+		requestReadReceipt,
+		setRequestReadReceipt,
 		closeCompose,
 		isDirty,
 	} = useComposeForm(mailboxId, folder);
@@ -417,6 +420,21 @@ export default function ComposeBody({ renderHeader }: ComposeBodyProps) {
 								void handleAttachmentFiles(event.currentTarget.files);
 							}}
 						/>
+						<Button
+							type="button"
+							variant={requestReadReceipt ? "secondary" : "ghost"}
+							size="sm"
+							onClick={() => setRequestReadReceipt((value) => !value)}
+							disabled={isSending || isScheduling}
+							title={requestReadReceipt ? "不再请求已读回执" : "请求已读回执"}
+							aria-label={requestReadReceipt ? "不再请求已读回执" : "请求已读回执"}
+							aria-pressed={requestReadReceipt}
+							data-testid="compose-request-read-receipt"
+							className="px-2"
+						>
+							<EnvelopeOpenIcon size={15} />
+							请求已读回执
+						</Button>
 						<Button
 							type="button"
 							variant="ghost"

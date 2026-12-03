@@ -37,6 +37,26 @@ export interface WemailDeliveryResult {
   rejectedDetails?: WemailDeliveryRejection[];
 }
 
+/** RFC 3798 MDN / RFC 3464 DSN report kinds. */
+export type MailReportKind = "mdn" | "dsn";
+
+/** Normalized disposition/action carried by a report mail. */
+export type MailReportAction = "displayed" | "deleted" | "processed" | "delivered" | "failed";
+
+/** Detection result attached to a normalized report mail (MDN read receipt / DSN delivery status). */
+export interface MailReportInfo {
+  kind: MailReportKind;
+  action?: MailReportAction;
+  /** Correlation key: `Original-Message-ID` with `<>` stripped and trimmed. */
+  originalMessageId?: string;
+}
+
+/** Best receipt recorded for a sent message — drives the quiet status chip. */
+export interface MailReceiptStatus {
+  action: MailReportAction;
+  receivedAt: string;
+}
+
 export interface WemailMessage {
   id: string;
   accountId: string;
@@ -74,6 +94,8 @@ export interface WemailDraftInput {
   /** Internal frozen reply headers from the durable outbox. */
   smtpInReplyTo?: string;
   smtpReferences?: string[];
+  /** Request a read receipt (MDN) — adds `Disposition-Notification-To` to the outbound MIME. */
+  requestReadReceipt?: boolean;
 }
 
 export interface WemailDraftSaveInput {
@@ -89,6 +111,7 @@ export interface WemailDraftSaveInput {
   bodyText: string;
   bodyHtml: string;
   attachments?: WemailOutboundAttachment[];
+  requestReadReceipt?: boolean;
 }
 
 /**
@@ -229,6 +252,7 @@ export interface MailDraftRecord {
   bodyText: string;
   bodyHtml: string;
   attachments?: WemailOutboundAttachment[];
+  requestReadReceipt?: boolean;
   status: "draft";
   createdAt: string;
   updatedAt: string;
@@ -326,6 +350,13 @@ export interface MailMessage {
    * surfaces in the "Snoozed" virtual folder.
    */
   snoozedUntil?: string;
+  /** Set at normalize time when this message IS an RFC 3798/3464 report (MDN/DSN). */
+  report?: MailReportInfo;
+  /**
+   * Best receipt event correlated to this (sent) message. Reader-derived;
+   * never persisted on the message row itself.
+   */
+  receipt?: MailReceiptStatus;
 }
 
 /**

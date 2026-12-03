@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { RawImapMessage } from "../../../shared/wemail/mail.js";
-import { normalizeMail } from "./normalizeMail.js";
+import { collectMessageParts, detectAutoReply, detectReportMessage, normalizeMail, topHeaderRecord } from "./normalizeMail.js";
 
 const CTX = { accountId: "acct-1", folder: "INBOX", uidValidity: 42 } as const;
 
@@ -685,7 +685,6 @@ test("normalizeMail skips non-image inline parts when capturing inline images", 
 
 // ── Auto-reply detection ─────────────────────────────────────────────
 
-import { detectAutoReply } from "./normalizeMail.js";
 
 test("detectAutoReply recognizes every auto-reply header variant", () => {
   const variants: Array<[Record<string, string>, string]> = [
@@ -1024,4 +1023,167 @@ test("normalizeMail leaves non-rfc822 attachments without embedded summaries", a
   const m = await normalizeMail(raw, CTX);
   assert.equal(m.embeddedMessages, undefined);
   assert.equal(m.attachments.length, 1);
+});
+
+// ---------- read/delivery receipts (MDN/DSN) ----------
+
+
+function mdnSource(disposition: string, withOriginalId = true): string {
+  const boundary = "bnd";
+  const original = withOriginalId
+    ? "Final-Recipient: rfc822; me@example.test\r\nOriginal-Message-ID: <sent-1@example.test>\r\n"
+    : "Final-Recipient: rfc822; me@example.test\r\n";
+  return [
+    `Content-Type: multipart/report; report-type=disposition-notification; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain",
+    "",
+    "Your message was displayed.",
+    `--${boundary}`,
+    "Content-Type: message/disposition-notification",
+    "",
+    "Reporting-UA: wemail.test; 1.0",
+    original,
+    `Disposition: ${disposition}`,
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+function dsnSource(action: string): string {
+  const boundary = "bnd";
+  return [
+    `Content-Type: multipart/report; report-type=delivery-status; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain",
+    "",
+    "Delivery status notification.",
+    `--${boundary}`,
+    "Content-Type: message/delivery-status",
+    "",
+    "Reporting-MTA: dns; mx.example.test",
+    "",
+    "Original-Message-ID: <sent-1@example.test>",
+    "Final-Recipient: rfc822; them@example.test",
+    `Action: ${action}`,
+    "Status: 2.0.0",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+function detectSource(source: string) {
+  return detectReportMessage(topHeaderRecord(source), collectMessageParts(source));
+}
+
+test("detectReportMessage parses MDN displayed with correlation id", () => {
+  assert.deepEqual(
+    detectSource(mdnSource("manual-action/MDN-sent-automatically; displayed")),
+    { kind: "mdn", action: "displayed", originalMessageId: "sent-1@example.test" },
+  );
+});
+
+test("detectReportMessage parses MDN deleted", () => {
+  assert.deepEqual(
+    detectSource(mdnSource("manual-action/MDN-sent-manually; deleted")),
+    { kind: "mdn", action: "deleted", originalMessageId: "sent-1@example.test" },
+  );
+});
+
+test("detectReportMessage yields no action for unknown MDN dispositions", () => {
+  assert.deepEqual(
+    detectSource(mdnSource("automatic-action/MDN-sent-automatically; exploded")),
+    { kind: "mdn", originalMessageId: "sent-1@example.test" },
+  );
+});
+
+test("detectReportMessage parses DSN delivered and failed", () => {
+  assert.deepEqual(detectSource(dsnSource("delivered")), {
+    kind: "dsn", action: "delivered", originalMessageId: "sent-1@example.test",
+  });
+  assert.deepEqual(detectSource(dsnSource("failed")), {
+    kind: "dsn", action: "failed", originalMessageId: "sent-1@example.test",
+  });
+});
+
+test("detectReportMessage accepts the multipart/mixed variant", () => {
+  const boundary = "mix";
+  const source = [
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain",
+    "",
+    "已读回执",
+    `--${boundary}`,
+    "Content-Type: message/disposition-notification",
+    "",
+    "Final-Recipient: rfc822; me@example.test",
+    "Original-Message-ID: <mixed-1@example.test>",
+    "Disposition: manual-action/MDN-sent-automatically; displayed",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  assert.deepEqual(detectSource(source), {
+    kind: "mdn", action: "displayed", originalMessageId: "mixed-1@example.test",
+  });
+});
+
+test("detectReportMessage keeps the mail a report when Original-Message-ID is missing", () => {
+  assert.deepEqual(
+    detectSource(mdnSource("manual-action/MDN-sent-automatically; displayed", false)),
+    { kind: "mdn", action: "displayed" },
+  );
+});
+
+test("detectReportMessage returns kind null for ordinary mail", () => {
+  const boundary = "bnd";
+  const source = [
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain",
+    "",
+    "hello",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  assert.deepEqual(detectSource(source), { kind: null });
+  assert.deepEqual(detectReportMessage({}, []), { kind: null });
+});
+
+test("normalizeMail attaches report info from an MDN source", async () => {
+  const raw: RawImapMessage = {
+    uid: 90,
+    envelope: {
+      date: "2026-04-23T12:00:00Z",
+      subject: "已读：Hello",
+      messageId: "<mdn-90@example.test>",
+      from: [{ address: "peer@example.test" }],
+      to: [{ address: "me@example.test" }],
+    },
+    bodyStructure: { type: "multipart", subtype: "report" },
+    source: mdnSource("manual-action/MDN-sent-automatically; displayed"),
+  };
+  const m = await normalizeMail(raw, CTX);
+  assert.deepEqual(m.report, { kind: "mdn", action: "displayed", originalMessageId: "sent-1@example.test" });
+});
+
+test("normalizeMail leaves ordinary mail without report info", async () => {
+  const raw: RawImapMessage = {
+    uid: 91,
+    envelope: {
+      date: "2026-04-23T12:00:00Z",
+      subject: "Hi",
+      messageId: "<plain-91@example.test>",
+      from: [{ address: "peer@example.test" }],
+      to: [{ address: "me@example.test" }],
+    },
+    bodyStructure: { type: "text", subtype: "plain" },
+    source: rfc822({ "Content-Type": "text/plain" }, "hello"),
+  };
+  const m = await normalizeMail(raw, CTX);
+  assert.equal(m.report, undefined);
 });

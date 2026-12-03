@@ -5,6 +5,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import ComposeBody from "./ComposeBody";
 
 const { focusSpy, composeState, saveDraftSpy, scheduleSpy, rememberDraftSpy, buildDraftSpy, buildSaveSpy } = vi.hoisted(() => ({
@@ -54,34 +55,40 @@ vi.mock("~/components/compose/AiPromptBar", async () => {
 });
 
 vi.mock("~/hooks/useComposeForm", () => ({
-	useComposeForm: () => ({
-		to: "",
-		setTo: vi.fn(),
-		cc: "",
-		setCc: vi.fn(),
-		bcc: "",
-		setBcc: vi.fn(),
-		showCcBcc: false,
-		setShowCcBcc: vi.fn(),
-		subject: "",
-		setSubject: vi.fn(),
-		body: composeState.body,
-		setBody: vi.fn(),
-		attachments: [],
-		addAttachments: vi.fn(),
-		removeAttachment: vi.fn(),
-		error: null,
-		isSavingDraft: false,
-		isSending: false,
-		formTitle: "Reply",
-		handleSaveDraft: vi.fn(),
-		handleSend: vi.fn(),
-		buildDraftInput: buildDraftSpy,
-		buildDraftSaveInput: buildSaveSpy,
-		rememberSavedDraft: rememberDraftSpy,
-		closeCompose: vi.fn(),
-		spellcheckExemptWords: ["WeMail", "eddiewang"],
-	}),
+	useComposeForm: () => {
+		// Real state so the 请求已读回执 toggle actually flips in tests.
+		const [requestReadReceipt, setRequestReadReceipt] = useState(false);
+		return {
+			to: "",
+			setTo: vi.fn(),
+			cc: "",
+			setCc: vi.fn(),
+			bcc: "",
+			setBcc: vi.fn(),
+			showCcBcc: false,
+			setShowCcBcc: vi.fn(),
+			subject: "",
+			setSubject: vi.fn(),
+			body: composeState.body,
+			setBody: vi.fn(),
+			attachments: [],
+			addAttachments: vi.fn(),
+			removeAttachment: vi.fn(),
+			error: null,
+			isSavingDraft: false,
+			isSending: false,
+			formTitle: "Reply",
+			handleSaveDraft: vi.fn(),
+			handleSend: vi.fn(),
+			buildDraftInput: buildDraftSpy,
+			buildDraftSaveInput: buildSaveSpy,
+			rememberSavedDraft: rememberDraftSpy,
+			closeCompose: vi.fn(),
+			spellcheckExemptWords: ["WeMail", "eddiewang"],
+			requestReadReceipt,
+			setRequestReadReceipt,
+		};
+	},
 }));
 
 vi.mock("~/hooks/useUIStore", () => ({
@@ -166,6 +173,15 @@ describe("ComposeBody AI writing guidance", () => {
 		expect(
 			screen.queryByRole("button", { name: "使用 AI 写作" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("requests a read receipt via the compose send bar toggle", async () => {
+		composeState.body = "<p>Already writing</p>";
+		render(<ComposeBody renderHeader={() => null} />);
+		const toggle = screen.getByRole("button", { name: "请求已读回执" });
+		expect(toggle).toHaveAttribute("aria-pressed", "false");
+		await userEvent.click(toggle);
+		expect(screen.getByRole("button", { name: "不再请求已读回执" })).toHaveAttribute("aria-pressed", "true");
 	});
 
 	it("shows and can clear the AI suggested send time", async () => {

@@ -323,6 +323,8 @@ export interface MailCoreMessageSummary {
   snoozedUntil?: string;
   isAutoReply?: boolean;
   autoReplyUntil?: string;
+  /** Read/delivery receipt status for sent mail (MDN/DSN correlation). */
+  receipt?: import("./mail.js").MailReceiptStatus;
   invoiceDetected?: boolean;
   invoiceStatusTag?: string;
   invoiceStatusState?: InvoiceMailState;
