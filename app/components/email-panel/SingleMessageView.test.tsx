@@ -4,7 +4,9 @@ import type { Email } from "~/types";
 import SingleMessageView, { SingleMessageActions } from "./SingleMessageView";
 
 vi.mock("~/components/EmailAttachmentList", () => ({
-	default: () => <div data-testid="attachment-list" />,
+	default: (props: { attachments?: Email["attachments"] }) => (
+		<div data-testid="attachment-list" data-count={props.attachments?.length ?? 0} />
+	),
 }));
 
 vi.mock("~/components/email-panel/EmailBodyRenderer", () => ({
@@ -52,5 +54,48 @@ describe("SingleMessageView content layout", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "回复所有人" }));
 		expect(onReplyAll).toHaveBeenCalledOnce();
+	});
+});
+
+describe("embedded forwarded message cards", () => {
+	const forwardedEmail: Email = {
+		...email,
+		attachments: [
+			{ id: "att-1", filename: "forwarded.eml", mimetype: "message/rfc822", size: 120 },
+		],
+		embeddedMessages: [{
+			attachmentId: "att-1",
+			from: { name: "张三", email: "zhang@example.com" },
+			to: [{ email: "me@example.com" }],
+			date: "2026-05-01T08:00:00.000Z",
+			subject: "内部主题",
+			preview: "内部预览文本，折叠时单行显示，展开后完整展示。",
+		}],
+	};
+
+	test("collapsed by default, expands in place, and hides the duplicate .eml chip", () => {
+		render(
+			<SingleMessageView
+				email={forwardedEmail}
+				mailboxId="mailbox-1"
+				onPreviewImage={vi.fn()}
+			/>,
+		);
+
+		const card = screen.getByLabelText("展开转发的邮件");
+		expect(card.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.getByText(/张三/)).toBeInTheDocument();
+		expect(screen.getByText(/内部主题/)).toBeInTheDocument();
+		expect(screen.queryByText("下载原始邮件 (.eml)")).not.toBeInTheDocument();
+		// The raw .eml must not appear twice: card + attachment strip chip.
+		expect(screen.getByTestId("attachment-list").getAttribute("data-count")).toBe("0");
+
+		fireEvent.click(card);
+
+		expect(screen.getByLabelText("收起转发的邮件").getAttribute("aria-expanded")).toBe("true");
+		expect(
+			screen.getByText("内部预览文本，折叠时单行显示，展开后完整展示。"),
+		).toBeInTheDocument();
+		expect(screen.getByText("下载原始邮件 (.eml)")).toBeInTheDocument();
 	});
 });

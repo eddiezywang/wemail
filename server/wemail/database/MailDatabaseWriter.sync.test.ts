@@ -306,3 +306,74 @@ test("the metadata trust boundary rejects an unowned or mixed-folder checkpoint 
     checkpoint, lease: { id: 1, owner: "worker" },
   }).success, false);
 });
+
+test("embedded forwarded messages round-trip through writer and snapshot reader", () => {
+  const db = createMailDatabase(":memory:");
+  try {
+    assert.equal(
+      db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE name = 'mail_embedded_messages'").pluck().get(),
+      1n,
+      "fresh databases materialize migration 26 (mail_embedded_messages)",
+    );
+    insertCanonicalTestAccount(db, { id: "acct-1" });
+    const writer = new MailDatabaseWriter(db);
+    const queries = new MailDatabaseQueryRepository(db);
+    writer.enqueueJob({ kind: "mail.metadata.sync", accountId: "acct-1", priority: 2, payload: { origin: "manual" } });
+    const leased = writer.claimJob({ owner: "generation-1", filter: { kinds: ["mail.metadata.sync"] } })!;
+    const forwarded: MailMessage = {
+      ...message(1),
+      hasAttachments: true,
+      attachments: [
+        { id: "2", filename: "forwarded.eml", mimetype: "message/rfc822", size: 120, disposition: "attachment" },
+      ],
+      embeddedMessages: [{
+        attachmentId: "2",
+        from: { name: "原发件人", email: "origin@example.com" },
+        to: [{ email: "me@example.com" }],
+        date: "2026-05-01T08:00:00.000Z",
+        subject: "内部主题",
+        preview: "内部预览文本",
+        messageId: "<inner@example.com>",
+      }],
+    };
+    writer.persistMetadata({
+      accountId: "acct-1", origin: "manual", messages: [forwarded],
+      checkpoint: { folder: "INBOX", previous: null, next: { uid: 1, uidValidity: 17, internalDate: timestamp }, mode: "incremental" },
+      lease: { id: leased.id, owner: "generation-1" },
+    });
+
+    const publicId = db.prepare(
+      "SELECT public_id FROM mail_messages WHERE rfc_message_id = '<1@example.test>'",
+    ).pluck().get() as string;
+    const snapshot = queries.getSnapshot(publicId);
+    assert.equal(snapshot.message?.embeddedMessages?.length, 1);
+    const embedded = snapshot.message!.embeddedMessages![0]!;
+    // attachmentId lines up with the payload's attachment public id (download target)
+    const attachment = snapshot.message!.attachments.find((row) => row.id === embedded.attachmentId);
+    assert.ok(attachment, "embedded.attachmentId must match an attachment in the same payload");
+    assert.equal(attachment.mimetype, "message/rfc822");
+    assert.deepEqual(embedded.from, { name: "原发件人", email: "origin@example.com" });
+    assert.deepEqual(embedded.to, [{ email: "me@example.com" }]);
+    assert.equal(embedded.date, "2026-05-01T08:00:00.000Z");
+    assert.equal(embedded.subject, "内部主题");
+    assert.equal(embedded.preview, "内部预览文本");
+    assert.equal(embedded.messageId, "<inner@example.com>");
+
+    // Re-sync without the embedded part wipes the stale summary.
+    writer.enqueueJob({ kind: "mail.metadata.sync", accountId: "acct-1", priority: 2, payload: { origin: "manual" } });
+    const releasel = writer.claimJob({ owner: "generation-2", filter: { kinds: ["mail.metadata.sync"] } })!;
+    writer.persistMetadata({
+      accountId: "acct-1", origin: "manual", messages: [{ ...message(1), hasAttachments: true, attachments: [
+        { id: "2", filename: "forwarded.eml", mimetype: "message/rfc822", size: 120, disposition: "attachment" },
+      ] }],
+      checkpoint: { folder: "INBOX", previous: { uid: 1, uidValidity: 17, internalDate: timestamp }, next: { uid: 2, uidValidity: 17, internalDate: timestamp }, mode: "incremental" },
+      lease: { id: releasel.id, owner: "generation-2" },
+    });
+    assert.equal(queries.getSnapshot(publicId).message?.embeddedMessages, undefined);
+
+    // List rows never carry the detail-only embedded summaries.
+    const page = queries.list({ accountId: "acct-1", limit: 10 });
+    assert.equal(page.messages.length, 1);
+    assert.equal("embeddedMessages" in page.messages[0], false);
+  } finally { db.close(); }
+});

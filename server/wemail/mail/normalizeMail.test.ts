@@ -792,3 +792,236 @@ test("normalizeMail marks ordinary mail without auto-reply fields", async () => 
   assert.equal(m.autoReplyReason, undefined);
   assert.equal(m.autoReplyUntil, undefined);
 });
+
+// ---------------------------------------------------------------------------
+// Embedded forwarded messages (message/rfc822)
+// ---------------------------------------------------------------------------
+
+const ATTACHMENT_NODE = {
+  type: "message",
+  subtype: "rfc822",
+  mimeType: "message/rfc822",
+  disposition: "attachment",
+  dispositionParameters: { filename: "forwarded.eml" },
+  part: "2",
+};
+
+function multipartSource(inner: string, containerEncoding?: string): string {
+  const boundary = "bnd";
+  return [
+    "Content-Type: multipart/mixed; boundary=" + boundary,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain",
+    "",
+    "see below",
+    "",
+    `--${boundary}`,
+    "Content-Type: message/rfc822",
+    "Content-Disposition: attachment; filename=forwarded.eml",
+    ...(containerEncoding ? [`Content-Transfer-Encoding: ${containerEncoding}`] : []),
+    "",
+    inner,
+    "",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+test("normalizeMail parses a base64-encoded message/rfc822 part", async () => {
+  const inner = rfc822(
+    {
+      From: "原始发件人 <origin@example.com>",
+      To: "me@example.com",
+      Date: "2026-05-01T08:00:00.000Z",
+      Subject: "季度报告",
+      "Message-ID": "<inner-1@example.com>",
+      "Content-Type": "text/plain; charset=utf-8",
+    },
+    "内部邮件正文内容。",
+  );
+  const innerB64 = Buffer.from(inner, "utf8").toString("base64");
+  const source = multipartSource(innerB64, "base64");
+  const raw: RawImapMessage = {
+    uid: 90,
+    envelope: {
+      subject: "Fwd: 季度报告",
+      messageId: "<outer@example.com>",
+      from: [{ address: "fwd@example.com" }],
+      to: [{ address: "me@example.com" }],
+    },
+    bodyStructure: {
+      type: "multipart",
+      subtype: "mixed",
+      childNodes: [
+        { type: "text", subtype: "plain", part: "1" },
+        { ...ATTACHMENT_NODE, size: innerB64.length },
+      ],
+    },
+    source,
+  };
+
+  const m = await normalizeMail(raw, CTX);
+  assert.equal(m.embeddedMessages?.length, 1);
+  const embedded = m.embeddedMessages![0]!;
+  assert.equal(embedded.attachmentId, "2");
+  assert.equal(embedded.from.email, "origin@example.com");
+  assert.equal(embedded.from.name, "原始发件人");
+  assert.deepEqual(embedded.to, [{ email: "me@example.com" }]);
+  assert.equal(embedded.date, "2026-05-01T08:00:00.000Z");
+  assert.equal(embedded.subject, "季度报告");
+  assert.equal(embedded.messageId, "<inner-1@example.com>");
+  assert.equal(embedded.preview, "内部邮件正文内容。");
+  // The attachment row stays intact for download.
+  assert.equal(m.attachments.length, 1);
+  assert.equal(m.attachments[0]!.mimetype, "message/rfc822");
+  assert.equal(m.attachments[0]!.filename, "forwarded.eml");
+});
+
+test("normalizeMail parses a quoted-printable message/rfc822 part", async () => {
+  const inner = rfc822(
+    {
+      From: "o@example.com",
+      To: "me@example.com",
+      Date: "2026-05-02T09:30:00.000Z",
+      Subject: "qp forwarded",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Transfer-Encoding": "quoted-printable",
+    },
+    "=E5=AE=8C=E6=88=90=E4=BA=86=E3=80=82",
+  );
+  const source = multipartSource(inner);
+  const raw: RawImapMessage = {
+    uid: 91,
+    envelope: { subject: "Fwd", messageId: "<o2@example.com>" },
+    bodyStructure: {
+      type: "multipart",
+      subtype: "mixed",
+      childNodes: [
+        { type: "text", subtype: "plain", part: "1" },
+        { ...ATTACHMENT_NODE },
+      ],
+    },
+    source,
+  };
+
+  const m = await normalizeMail(raw, CTX);
+  assert.equal(m.embeddedMessages?.length, 1);
+  assert.equal(m.embeddedMessages![0]!.preview, "完成了。");
+});
+
+test("normalizeMail parses multiple embedded message/rfc822 parts", async () => {
+  const boundary = "bnd";
+  const inner = (subject: string) => rfc822(
+    { From: "a@example.com", Subject: subject, "Content-Type": "text/plain" },
+    "body",
+  );
+  const source = [
+    "Content-Type: multipart/mixed; boundary=" + boundary,
+    "",
+    `--${boundary}`,
+    "Content-Type: message/rfc822",
+    "Content-Disposition: attachment; filename=1.eml",
+    "",
+    inner("first"),
+    "",
+    `--${boundary}`,
+    "Content-Type: message/rfc822",
+    "Content-Disposition: attachment; filename=2.eml",
+    "",
+    inner("second"),
+    "",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  const raw: RawImapMessage = {
+    uid: 92,
+    envelope: { subject: "Fwd x2", messageId: "<o3@example.com>" },
+    bodyStructure: {
+      type: "multipart",
+      subtype: "mixed",
+      childNodes: [
+        { ...ATTACHMENT_NODE, part: "1", dispositionParameters: { filename: "1.eml" } },
+        { ...ATTACHMENT_NODE, part: "2", dispositionParameters: { filename: "2.eml" } },
+      ],
+    },
+    source,
+  };
+
+  const m = await normalizeMail(raw, CTX);
+  assert.deepEqual(
+    m.embeddedMessages?.map((embedded) => embedded.subject),
+    ["first", "second"],
+  );
+  assert.deepEqual(
+    m.embeddedMessages?.map((embedded) => embedded.attachmentId),
+    ["1", "2"],
+  );
+});
+
+test("normalizeMail collapses preview whitespace and caps it near 280 chars", async () => {
+  const longBody = Array.from({ length: 60 }, (_, i) => `line ${i} word`).join("\r\n");
+  const inner = rfc822(
+    { From: "a@example.com", Subject: "s", "Content-Type": "text/plain" },
+    longBody,
+  );
+  const source = multipartSource(inner);
+  const raw: RawImapMessage = {
+    uid: 93,
+    envelope: { subject: "Fwd", messageId: "<o4@example.com>" },
+    bodyStructure: {
+      type: "multipart",
+      subtype: "mixed",
+      childNodes: [
+        { type: "text", subtype: "plain", part: "1" },
+        { ...ATTACHMENT_NODE },
+      ],
+    },
+    source,
+  };
+
+  const m = await normalizeMail(raw, CTX);
+  const preview = m.embeddedMessages![0]!.preview;
+  assert.ok(!/\s{2}|\n/.test(preview), "preview must be whitespace-collapsed");
+  assert.ok(preview.length <= 280, `preview too long: ${preview.length}`);
+});
+
+test("normalizeMail leaves non-rfc822 attachments without embedded summaries", async () => {
+  const boundary = "bnd";
+  const pdf = Buffer.from("%PDF-fake").toString("base64");
+  const source = [
+    "Content-Type: multipart/mixed; boundary=" + boundary,
+    "",
+    `--${boundary}`,
+    "Content-Type: application/pdf; name=x.pdf",
+    "Content-Disposition: attachment; filename=x.pdf",
+    "Content-Transfer-Encoding: base64",
+    "",
+    pdf,
+    "",
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  const raw: RawImapMessage = {
+    uid: 94,
+    envelope: { subject: "pdf only", messageId: "<o5@example.com>" },
+    bodyStructure: {
+      type: "multipart",
+      subtype: "mixed",
+      childNodes: [
+        {
+          type: "application",
+          subtype: "pdf",
+          disposition: "attachment",
+          dispositionParameters: { filename: "x.pdf" },
+          part: "1",
+        },
+      ],
+    },
+    source,
+  };
+
+  const m = await normalizeMail(raw, CTX);
+  assert.equal(m.embeddedMessages, undefined);
+  assert.equal(m.attachments.length, 1);
+});

@@ -230,3 +230,35 @@ test("ContextBuilder feature-specific context for summary does not require snipp
   // Summary does not need snippet section
   assert.ok(!result.contextRefs.includes("snippet"));
 });
+
+test("ContextBuilder appends the delimited forwarded-messages block, capped at 3", () => {
+  const builder = new ContextBuilder({ feature: "summary" });
+  const forwarded = Array.from({ length: 5 }, (_, i) => ({
+    attachmentId: `part-${i + 1}`,
+    from: { name: `Sender ${i + 1}`, email: `s${i + 1}@example.com` },
+    to: [{ email: "me@example.com" }],
+    date: "2026-05-01T08:00:00.000Z",
+    subject: `内部邮件 ${i + 1}`,
+    preview: `预览内容 ${i + 1}`,
+    messageId: `<inner-${i + 1}@example.com>`,
+  }));
+  const result = builder.build({
+    subject: "Fwd: bundle",
+    bodyText: "see below",
+    forwardedMessages: forwarded,
+  });
+
+  assert.ok(result.promptText.includes("--- 转发的邮件 ---"));
+  assert.ok(result.promptText.includes("[1] From: Sender 1 <s1@example.com>"));
+  assert.ok(result.promptText.includes("Subject: 内部邮件 1"));
+  assert.ok(result.promptText.includes("预览内容 1"));
+  assert.ok(!result.promptText.includes("内部邮件 4"), "caps at the first 3 forwarded messages");
+  const section = result.sections.find((s) => s.id === "forwarded-messages");
+  assert.ok(section, "forwarded block registers its own section");
+  assert.ok(result.contextRefs.includes("forwarded-messages"));
+
+  // No forwarded input → no block, unchanged shape.
+  const plain = builder.build({ subject: "x", bodyText: "y" });
+  assert.ok(!plain.promptText.includes("--- 转发的邮件 ---"));
+  assert.ok(!plain.contextRefs.includes("forwarded-messages"));
+});

@@ -279,6 +279,7 @@ const migrations: readonly MailDatabaseMigration[] = [
     // extraction and needs-reply ranking (system path, not AI).
     addColumnIfMissing(db, "mail_messages", "auto_reply_reason", "TEXT");
     addColumnIfMissing(db, "mail_messages", "auto_reply_until", "TEXT");
+  } },
   { version: 27, name: "mail-embedded-messages", up(db) {
     // Parsed summaries of forwarded `message/rfc822` attachment parts. The
     // attachment row (and its blob) stays the download authority; this table

@@ -5,6 +5,7 @@ import {
 	ReactNodeViewRenderer,
 } from "@tiptap/react";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { useState } from "react";
 import { toast } from "sonner";
