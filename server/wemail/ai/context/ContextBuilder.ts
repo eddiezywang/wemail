@@ -42,6 +42,30 @@ export interface ContextBuilderOptions {
   bodyCharBudget?: number;
 }
 
+/** Forwarded messages included per AI context; the rest are dropped. */
+export const FORWARDED_MESSAGES_AI_CAP = 3;
+
+export function formatForwardedMessagesForAi(
+  messages: ContextBuilderInput["forwardedMessages"],
+): string {
+  if (!messages || messages.length === 0) return "";
+  const entries = messages.slice(0, FORWARDED_MESSAGES_AI_CAP).map((message, index) => {
+    const from = message.from.name
+      ? `${message.from.name} <${message.from.email}>`
+      : message.from.email;
+    const to = message.to.map((address) => address.email).join(", ");
+    const lines = [
+      `[${index + 1}] From: ${from}`,
+      `Date: ${message.date ?? "unknown"}`,
+      `Subject: ${message.subject || "(no subject)"}`,
+    ];
+    if (to) lines.push(`To: ${to}`);
+    lines.push(message.preview || "(no text)");
+    return lines.join("\n");
+  });
+  return ["--- 转发的邮件 ---", ...entries].join("\n");
+}
+
 /**
  * ContextBuilder owns truncation, redaction, section ids, token
  * estimates, and contextRefs for AI feature context.
@@ -95,6 +119,18 @@ export class ContextBuilder {
     } else {
       parts.push("Body:");
       parts.push("(empty body)");
+    }
+
+    // Forwarded-message block — bounded previews of embedded message/rfc822
+    // parts, so "see below" forwards summarise/tag correctly.
+    const forwardedBlock = formatForwardedMessagesForAi(input.forwardedMessages);
+    if (forwardedBlock) {
+      sections.push({
+        id: "forwarded-messages",
+        tokenEstimate: estimateTokens(forwardedBlock),
+      });
+      parts.push("");
+      parts.push(forwardedBlock);
     }
 
     // Snippet section for tag feature (when snippet is provided separately)

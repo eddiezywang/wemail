@@ -1,4 +1,5 @@
 import type {
+  EmbeddedMessageSummary,
   InlineImageCapture,
   MailAttachment,
   MailFlags,
@@ -25,6 +26,12 @@ const POSTAL_MIME_MAX_SOURCE_CHARS = 2 * 1024 * 1024;
 // Applied BEFORE bytes are emitted, so over-large images are skipped outright.
 const INLINE_IMAGE_MAX_BYTES = 256 * 1024;
 const INLINE_MESSAGE_MAX_BYTES = 2 * 1024 * 1024;
+
+// Embedded forwarded-message caps: mirrors INLINE_MESSAGE_MAX_BYTES (the
+// inline-image pre-seed ceiling) so a pathological .eml part cannot blow the
+// worker heap during parse. Oversized parts keep their attachment download.
+const EMBEDDED_MESSAGE_MAX_BYTES = INLINE_MESSAGE_MAX_BYTES;
+const EMBEDDED_PREVIEW_MAX = 280;
 
 interface BodyStructureNode {
   type?: string;
@@ -82,6 +89,7 @@ async function normalizeMailImpl(
     : await extractBodies(input.source, source);
   const snippet = buildSnippet(bodyText);
   const attachments = collectAttachments(input.bodyStructure);
+  const embeddedMessages = collectEmbeddedMessages(source, attachments);
 
   const internalDateIso = toIso(input.internalDate);
   const sentAt = toIso(envelope.date);
@@ -135,6 +143,7 @@ async function normalizeMailImpl(
     sentAt,
     hasAttachments: hasDownloadableAttachments(attachments),
     attachments,
+    ...(embeddedMessages.length > 0 ? { embeddedMessages } : {}),
     // Transient: inline image bytes for cache pre-seeding. Only attached when
     // non-empty so legacy messages (and the lightweight >2MB path) stay clean.
     ...(inlineImages.length > 0 ? { inlineImages } : {}),
@@ -734,6 +743,153 @@ function collectAttachments(bodyStructure: unknown): MailAttachment[] {
   const out: MailAttachment[] = [];
   walk(bodyStructure as BodyStructureNode | null | undefined, out);
   return out;
+}
+
+function isEmbeddedMessageMime(mimeType: string): boolean {
+  return mimeType === "message/rfc822"
+    || mimeType === "message/global"
+    || mimeType === "message/news";
+}
+
+/**
+ * Decode and parse `message/rfc822` (also `message/global`/`message/news`)
+ * attachment parts from the raw RFC822 source. The attachment rows stay
+ * untouched (metadata only, download still works); each embedded part gains
+ * a parsed summary: From/To/Date/Subject plus a short text preview from the
+ * embedded message's own text/plain (or stripped text/html).
+ *
+ * Uses the same self-contained lightweight machinery as the body extractor;
+ * works for sources of any size (no PostalMime heap cost).
+ */
+function collectEmbeddedMessages(
+  source: string,
+  attachments: MailAttachment[],
+): EmbeddedMessageSummary[] {
+  if (!source) return [];
+  const out: EmbeddedMessageSummary[] = [];
+  for (const attachment of attachments) {
+    if (!isEmbeddedMessageMime(attachment.mimetype.toLowerCase())) continue;
+    const raw = extractPartSource(source, attachment.id);
+    if (raw === null) continue;
+    const parsed = parseEmbeddedMessage(raw);
+    if (!parsed) continue;
+    out.push({ attachmentId: attachment.id, ...parsed });
+  }
+  return out;
+}
+
+/**
+ * Walk the MIME tree of `source` following an IMAP part path ("2", "3.1")
+ * and return the raw RFC 5322 payload of the message/rfc822 node at that
+ * path (transfer-decoded). Multipart levels split on their boundary; a
+ * message/rfc822 level is descended into as a full RFC5322 message (its own
+ * headers + body). Returns null when the path does not land on an embedded
+ * message part.
+ */
+function extractPartSource(source: string, path: string): string | null {
+  if (!path) return null;
+  let current = source;
+  for (const segment of path.split(".")) {
+    const index = Number(segment);
+    if (!Number.isInteger(index) || index < 1) return null;
+    const node = readMimeNode(current);
+    const { mimeType, params } = parseContentType(node.headers);
+    if (mimeType.startsWith("multipart/") && params.boundary) {
+      const child = splitMultipart(node.body, params.boundary)[index - 1];
+      if (child === undefined) return null;
+      current = child;
+      continue;
+    }
+    if (isEmbeddedMessageMime(mimeType)) {
+      // The embedded message's own part numbering lives inside its body.
+      current = decodeTransfer(node.body, transferEncodingOf(node.headers), params.charset);
+      continue;
+    }
+    return null; // leaf reached before the path was exhausted
+  }
+  const node = readMimeNode(current);
+  const { mimeType, params } = parseContentType(node.headers);
+  if (!isEmbeddedMessageMime(mimeType)) return null;
+  return decodeTransfer(node.body, transferEncodingOf(node.headers), params.charset);
+}
+
+function readMimeNode(source: string): { headers: string; body: string } {
+  const headerEnd = findHeaderEnd(source);
+  return {
+    headers: unfoldHeaders(source.slice(0, headerEnd)),
+    body: source.slice(headerEnd).replace(/^\r?\n/, ""),
+  };
+}
+
+function transferEncodingOf(headers: string): string {
+  return (
+    headers.match(/^Content-Transfer-Encoding:\s*([^\r\n]+)/im)?.[1] ?? ""
+  ).toLowerCase().trim();
+}
+
+/**
+ * Parse an embedded RFC 5322 message: envelope headers (From/To/Date/
+ * Subject/Message-ID, RFC 2047 words decoded) plus a whitespace-collapsed
+ * ~280-char preview from its own text/plain (or stripped text/html).
+ * Returns null when the payload is not recognizably a message.
+ */
+function parseEmbeddedMessage(
+  source: string,
+): Omit<EmbeddedMessageSummary, "attachmentId"> | null {
+  if (!source) return null;
+  if (Buffer.byteLength(source, "utf8") > EMBEDDED_MESSAGE_MAX_BYTES) return null;
+  const { headers } = readMimeNode(source);
+  if (!/^Subject:/im.test(headers) && !/^From:/im.test(headers) && !/^Date:/im.test(headers)) {
+    return null;
+  }
+  const subject = decodeWords(headerValue(headers, "Subject"));
+  const from = parseEmbeddedAddress(headerValue(headers, "From"))[0] ?? { email: "" };
+  const to = parseEmbeddedAddress(headerValue(headers, "To"));
+  const date = toIso(headerValue(headers, "Date"));
+  const messageIdMatch = headers.match(/^Message-ID:\s*<[^>]*>/im);
+  const messageId = messageIdMatch ? messageIdMatch[0].replace(/^Message-ID:\s*/i, "").trim() : undefined;
+
+  const bodies = extractBodiesLightweight(source);
+  const previewSource = bodies.bodyText.trim()
+    || bodies.bodyHtml.replace(/<[^>]*>/g, " ");
+  return {
+    from,
+    to,
+    ...(date ? { date } : {}),
+    subject,
+    preview: buildEmbeddedPreview(previewSource),
+    ...(messageId ? { messageId } : {}),
+  };
+}
+
+function headerValue(headers: string, name: string): string {
+  return headers.match(new RegExp(`^${name}:\\s*([^\r\\n]*)`, "im"))?.[1]?.trim() ?? "";
+}
+
+/** Minimal address header parser: `Name <a@b>, c@d` — defensive defaults. */
+function parseEmbeddedAddress(value: string): WemailAddress[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .map((entry) => {
+      const angle = entry.match(/^(.*)<([^<>]+)>$/);
+      const email = (angle ? angle[2] : entry).trim();
+      const name = angle ? decodeWords(angle[1].trim().replace(/^"|"$/g, "")) : undefined;
+      const out: WemailAddress = { email };
+      if (name) out.name = name;
+      return out;
+    });
+}
+
+function buildEmbeddedPreview(bodyText: string): string {
+  const flat = bodyText.replace(/\s+/g, " ").trim();
+  if (flat.length <= EMBEDDED_PREVIEW_MAX) return flat;
+  let end = EMBEDDED_PREVIEW_MAX;
+  const code = flat.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  return flat.slice(0, end);
 }
 
 function walk(node: BodyStructureNode | null | undefined, out: MailAttachment[]): void {

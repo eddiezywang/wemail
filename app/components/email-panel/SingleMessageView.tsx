@@ -5,6 +5,8 @@
 
 import EmailAttachmentList from "~/components/EmailAttachmentList";
 import EmailBodyRenderer from "~/components/email-panel/EmailBodyRenderer";
+import { ForwardedMessageCard } from "~/components/editor/ForwardedMessage";
+import { getAttachmentUrl } from "~/lib/utils";
 import type { Email } from "~/types";
 
 export interface SingleMessageViewActions {
@@ -111,12 +113,20 @@ export default function SingleMessageView({
 	onLoadBody,
 	bodyRetryable = true,
 }: SingleMessageViewProps) {
+	// Forwarded `message/rfc822` parts render as expandable cards below; the
+	// raw `.eml` stays downloadable from the card, so drop the duplicate
+	// grey chip from the attachment strip.
+	const embedded = email.embeddedMessages ?? [];
+	const embeddedIds = new Set(embedded.map((message) => message.attachmentId));
+	const stripAttachments = email.attachments?.filter(
+		(attachment) => !embeddedIds.has(attachment.id),
+	);
 	return (
 		<div data-testid="single-message-view" data-body-loading={isBodyLoading ? "true" : "false"}>
 			<EmailAttachmentList
 				mailboxId={mailboxId}
 				emailId={email.id}
-				attachments={email.attachments}
+				attachments={stripAttachments}
 				invoiceStatus={email.invoiceStatus}
 				onRefreshInvoiceStatus={onRefreshInvoiceStatus}
 				isRefreshingInvoiceStatus={isRefreshingInvoiceStatus}
@@ -125,6 +135,29 @@ export default function SingleMessageView({
 				className="px-4 pb-3 md:px-6"
 				showHeading
 			/>
+
+			{embedded.length > 0 ? (
+				<div className="px-4 md:px-6">
+					{embedded.map((message) => {
+						const attachment = email.attachments?.find(
+							(item) => item.id === message.attachmentId,
+						);
+						return (
+							<ForwardedMessageCard
+								key={message.attachmentId}
+								from={message.from.name || message.from.email}
+								date={message.date}
+								subject={message.subject}
+								preview={message.preview}
+								filename={attachment?.filename || "转发邮件.eml"}
+								downloadUrl={mailboxId
+									? getAttachmentUrl(mailboxId, email.id, message.attachmentId)
+									: undefined}
+							/>
+						);
+					})}
+				</div>
+			) : null}
 
 			<div className="px-4 md:px-6">
 				{bodyLoadFailed ? (

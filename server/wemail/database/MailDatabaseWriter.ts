@@ -2936,6 +2936,7 @@ export class MailDatabaseWriter {
       canonical.public_id,
       message,
     );
+    this.replaceEmbeddedMessages(canonical.id, message);
     // Metadata and body are separate authorities. Provider list/metadata
     // payloads frequently contain empty body fields; treating those fields as
     // authoritative can overwrite a previously committed non-empty body with
@@ -3223,6 +3224,44 @@ export class MailDatabaseWriter {
       if (!keep.has(row.part_path)) remove.run(messageId, row.part_path);
     }
     return inlineImagePublicIds;
+  }
+
+  /**
+   * Parsed summaries for forwarded `message/rfc822` parts, keyed by the
+   * attachment row of the same part path. The attachment row remains the
+   * download authority; rows here follow the attachment authority model
+   * (absent from the incoming message = removed, CASCADE on attachment
+   * deletion).
+   */
+  private replaceEmbeddedMessages(messageId: bigint, message: MailMessage): void {
+    this.db.prepare(`
+      DELETE FROM mail_embedded_messages
+      WHERE attachment_id IN (SELECT id FROM mail_attachments WHERE message_id = ?)
+    `).run(messageId);
+    if (!message.embeddedMessages?.length) return;
+    const idByPartPath = new Map(
+      (this.db.prepare(
+        "SELECT id, part_path FROM mail_attachments WHERE message_id = ?",
+      ).all(messageId) as Array<{ id: bigint; part_path: string }>).map((row) => [row.part_path, row.id]),
+    );
+    const insert = this.db.prepare(`
+      INSERT INTO mail_embedded_messages (
+        attachment_id, from_json, to_json, sent_at, subject, preview, message_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const embedded of message.embeddedMessages) {
+      const attachmentId = idByPartPath.get(embedded.attachmentId);
+      if (attachmentId === undefined) continue;
+      insert.run(
+        attachmentId,
+        JSON.stringify(embedded.from),
+        JSON.stringify(embedded.to),
+        embedded.date ?? null,
+        embedded.subject,
+        embedded.preview,
+        embedded.messageId ?? null,
+      );
+    }
   }
 
   private upsertBody(messageId: bigint, message: MailMessage): void {

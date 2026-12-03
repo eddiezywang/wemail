@@ -104,6 +104,23 @@ export interface MailAttachment {
   disposition?: "inline" | "attachment" | null;
 }
 
+/**
+ * Parsed summary of an embedded forwarded message (`message/rfc822` and
+ * friends: `message/global`, `message/news`). `attachmentId` matches the
+ * `MailAttachment.id` of the same payload (part path in normalizeMail
+ * output, public id in snapshot output) so consumers can link back to the
+ * downloadable raw `.eml` part.
+ */
+export interface EmbeddedMessageSummary {
+  attachmentId: string;
+  from: WemailAddress;
+  to: WemailAddress[];
+  date?: string;
+  subject: string;
+  preview: string;
+  messageId?: string;
+}
+
 export function hasDownloadableAttachments(
   attachments: Array<{ disposition?: string | null }> | null | undefined,
 ): boolean {
@@ -277,6 +294,11 @@ export interface MailMessage {
   sentAt?: string;
   hasAttachments: boolean;
   attachments: MailAttachment[];
+  /**
+   * Embedded forwarded messages (`message/rfc822` parts) parsed from the raw
+   * source. Undefined when the source was unavailable or contained none.
+   */
+  embeddedMessages?: EmbeddedMessageSummary[];
   /**
    * Inline image bytes captured at parse time for cache pre-seeding. Transient
    * — never persisted; stripped before any DB write. Undefined when the source

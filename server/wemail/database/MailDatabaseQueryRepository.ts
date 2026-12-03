@@ -17,7 +17,7 @@ import type {
   MailDatabaseSearchParams,
 } from "../../../shared/wemail/mailDatabaseProtocol.js";
 import { MailDatabaseDeliveryResultSchema } from "../../../shared/wemail/mailDatabaseProtocol.js";
-import type { MailAttachment, MailDraftRecord, MailMessage, WemailAddress, WemailDeliveryResult } from "../../../shared/wemail/mail.js";
+import type { EmbeddedMessageSummary, MailAttachment, MailDraftRecord, MailMessage, WemailAddress, WemailDeliveryResult } from "../../../shared/wemail/mail.js";
 import type {
   EmailIntelligenceState,
   IntelligenceStatus,
@@ -875,6 +875,7 @@ export class MailDatabaseQueryRepository {
     }
     const addresses = this.addresses(row.id);
     const attachments = this.attachments(row.id);
+    const embeddedMessages = this.embeddedMessages(row.id);
     const headers = this.headers(row.id);
     const delivery = parseDeliveryResult(row.delivery_json);
     const archive = this.db.prepare(`SELECT state FROM mail_jobs WHERE job_kind = 'mail.sent.archive' AND subject_public_id = ? ORDER BY id DESC LIMIT 1`).get(publicId) as { state: string } | undefined;
@@ -926,6 +927,7 @@ export class MailDatabaseQueryRepository {
         : {}),
       hasAttachments: Number(row.has_attachments) === 1,
       attachments,
+      ...(embeddedMessages.length > 0 ? { embeddedMessages } : {}),
       flags: {
         seen: Number(row.is_seen) === 1,
         flagged: Number(row.is_flagged) === 1,
@@ -1435,6 +1437,39 @@ export class MailDatabaseQueryRepository {
       disposition: row.disposition === "inline" || row.disposition === "attachment"
         ? row.disposition
         : null,
+    }));
+  }
+
+  /**
+   * Embedded forwarded-message summaries for the detail payload only.
+   * `attachmentId` carries the attachment's public id so it lines up with
+   * `attachments[].id` in the same payload (download link target).
+   */
+  private embeddedMessages(messageId: bigint): EmbeddedMessageSummary[] {
+    return (this.db.prepare(`
+      SELECT attachments.public_id AS attachment_public_id,
+             embedded.from_json, embedded.to_json, embedded.sent_at,
+             embedded.subject, embedded.preview, embedded.message_id
+      FROM mail_embedded_messages embedded
+      JOIN mail_attachments attachments ON attachments.id = embedded.attachment_id
+      WHERE attachments.message_id = ?
+      ORDER BY embedded.attachment_id
+    `).all(messageId) as Array<{
+      attachment_public_id: string;
+      from_json: string;
+      to_json: string;
+      sent_at: string | null;
+      subject: string;
+      preview: string;
+      message_id: string | null;
+    }>).map((row) => ({
+      attachmentId: row.attachment_public_id,
+      from: JSON.parse(row.from_json) as WemailAddress,
+      to: JSON.parse(row.to_json) as WemailAddress[],
+      ...(row.sent_at ? { date: row.sent_at } : {}),
+      subject: row.subject,
+      preview: row.preview,
+      ...(row.message_id ? { messageId: row.message_id } : {}),
     }));
   }
 

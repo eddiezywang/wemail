@@ -1,4 +1,5 @@
 import type { AutomationAction, AutomationConditions } from "./automation.js";
+import type { EmbeddedMessageSummary } from "./mail.js";
 import type { InvoiceMailStatusSummary } from "./invoice.js";
 import type { AgentSuggestionAction } from "./usage.js";
 
@@ -879,6 +880,11 @@ export interface ContextBuilderInput {
   snippet?: string;
   bodyText?: string;
   bodyHtml?: string;
+  /**
+   * Parsed summaries of forwarded `message/rfc822` parts, appended as a
+   * delimited block so "see below" forwards summarise correctly.
+   */
+  forwardedMessages?: EmbeddedMessageSummary[];
 }
 
 /**

@@ -25,6 +25,7 @@ import type {
 	InvoiceMailStatusSummary,
 } from "../../shared/wemail/invoice";
 import type {
+	EmbeddedMessageSummary,
 	WemailDeliveryResult,
 	MailDraftRecord,
 	MailMessage as CanonicalMailMessage,
@@ -1148,6 +1149,8 @@ export interface WemailMessage extends WemailMessageSummary {
 	delivery?: WemailDeliveryResult;
 	bodyText?: string;
 	bodyHtml?: string;
+	/** Detail-only: parsed summaries of forwarded `message/rfc822` parts. */
+	embeddedMessages?: EmbeddedMessageSummary[];
 	attachments?: WemailAttachment[];
 	flags?: {
 		seen?: boolean;
@@ -1282,6 +1285,7 @@ function mapWemailMessage(
 	const bodyHtml = "bodyHtml" in message ? message.bodyHtml : undefined;
 	const bodyText = "bodyText" in message ? message.bodyText : undefined;
 	const attachments = mapWemailAttachments(message);
+	const embeddedMessages = "embeddedMessages" in message ? message.embeddedMessages : undefined;
 	return {
 		id: message.id,
 		thread_id: message.threadId ?? message.id,
@@ -1323,6 +1327,7 @@ function mapWemailMessage(
 		hasAttachments:
 			message.hasAttachments || hasDownloadableAttachments(attachments),
 		attachments,
+		...(embeddedMessages?.length ? { embeddedMessages } : {}),
 		...("snoozedUntil" in message && message.snoozedUntil ? { snoozedUntil: message.snoozedUntil } : {}),
 		isAutoReply: message.isAutoReply === true,
 		...(message.autoReplyUntil ? { autoReplyUntil: message.autoReplyUntil } : {}),

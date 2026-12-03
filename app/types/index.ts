@@ -4,6 +4,7 @@
 //     https://opensource.org/licenses/Apache-2.0
 
 import type { WemailAddress, WemailDeliveryResult } from "../../shared/wemail/mail";
+import type { EmbeddedMessageSummary } from "../../shared/wemail/mail";
 
 export interface SignatureSettings {
 	enabled: boolean;
@@ -58,6 +59,8 @@ export interface Email {
 	raw_headers?: string | null;
 	attachments?: Attachment[];
 	hasAttachments?: boolean;
+	/** Detail-only: parsed summaries of forwarded `message/rfc822` parts. */
+	embeddedMessages?: EmbeddedMessageSummary[];
 	snippet?: string | null;
 	snoozedUntil?: string;
 	isAutoReply?: boolean;

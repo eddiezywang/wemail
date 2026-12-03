@@ -20,7 +20,7 @@ test("invoice subject upgrade repairs historical membership and counts once", ()
     insertCanonicalTestMessage(db, { id: "deleted-mail", accountId: "invoice-account", subject: "发票" });
     db.exec("UPDATE mail_messages SET deleted_at_ms = 1 WHERE public_id = 'deleted-mail'");
     db.exec("UPDATE db_meta SET value = '18' WHERE key = 'migration_version'");
-    assert.deepEqual(runMailDatabaseMigrations(db).applied, ["19:invoice-subject-category", "20:pending-flag-mutation-index", "21:smtp-delivery-result", "22:outbox-delivery-result", "23:draft-compose-type", "24:outbox-reply-headers", "25:mail-message-sender-name", "26:mail-message-auto-reply"]);
+assert.deepEqual(runMailDatabaseMigrations(db).applied, ["19:invoice-subject-category", "20:pending-flag-mutation-index", "21:smtp-delivery-result", "22:outbox-delivery-result", "23:draft-compose-type", "24:outbox-reply-headers", "25:mail-message-sender-name", "26:mail-message-auto-reply", "27:mail-embedded-messages"]);
     assert.deepEqual(db.prepare(`SELECT messages.public_id, membership.source
       FROM mail_message_system_categories membership
       JOIN mail_messages messages ON messages.id = membership.message_id`).all(),

@@ -657,6 +657,7 @@ export class SummaryProcessor implements MailIntelligenceProcessor {
         ? mail.bodyText?.slice(0, 4_000)
         : mail.bodyText,
       bodyHtml: degradedRecovery ? undefined : mail.bodyHtml,
+      forwardedMessages: mail.embeddedMessages,
     });
 
     // Log context metadata (body-free)
