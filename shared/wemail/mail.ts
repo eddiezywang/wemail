@@ -289,6 +289,16 @@ export interface MailMessage {
   /** Selected mail headers used by intelligence (e.g. precedence, list-id). Not all headers are stored. */
   headers?: Record<string, string>;
   /**
+   * Set when MIME headers identify this message as an automatic reply /
+   * out-of-office notice (RFC 5236 Auto-Submitted, X-Autoreply, …). Value is
+   * a short machine-readable reason code. Absent = ordinary mail; surfaces
+   * as `isAutoReply` on summaries and excludes the message from todo
+   * extraction / needs-reply ranking.
+   */
+  autoReplyReason?: string;
+  /** Best-effort end date parsed from the body ("until <date>" / "至 <date>"). */
+  autoReplyUntil?: string;
+  /**
    * ISO timestamp until which the message is snoozed. When present and in
    * the future, the message is hidden from the standard inbox view and
    * surfaces in the "Snoozed" virtual folder.

@@ -27,7 +27,7 @@ export class DefaultFanOutStrategy implements FanOutStrategy {
   }
 
   plan(
-    mail: { folder: string; from: { email: string }; headers?: Record<string, string> },
+    mail: { folder: string; from: { email: string }; headers?: Record<string, string>; autoReplyReason?: string | null },
     prescreen: PrescreenResult,
   ): IntelligenceJobPlan[] {
     const jobs: IntelligenceJobPlan[] = [];
@@ -40,7 +40,10 @@ export class DefaultFanOutStrategy implements FanOutStrategy {
       return jobs;
     }
 
-    jobs.push({ type: "todoExtraction", maxAttempts: 2 });
+    // Auto-replies / vacation notices are informational — never a todo source.
+    if (!mail.autoReplyReason) {
+      jobs.push({ type: "todoExtraction", maxAttempts: 2 });
+    }
 
     if (this.replyDecisionEnabled) {
       if (prescreen.skipReply) {

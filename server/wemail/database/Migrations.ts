@@ -273,6 +273,13 @@ const migrations: readonly MailDatabaseMigration[] = [
     // shows it without a detail-open round trip (enterprise trace-back need).
     addColumnIfMissing(db, "mail_messages", "sender_name", "TEXT");
   } },
+  { version: 26, name: "mail-message-auto-reply", up(db) {
+    // MIME-header auto-reply / out-of-office signal detected at parse time.
+    // NULL reason = ordinary mail; non-NULL excludes the message from todo
+    // extraction and needs-reply ranking (system path, not AI).
+    addColumnIfMissing(db, "mail_messages", "auto_reply_reason", "TEXT");
+    addColumnIfMissing(db, "mail_messages", "auto_reply_until", "TEXT");
+  } },
 ];
 
 export const MAIL_DATABASE_MIGRATION_VERSION = migrations.length;

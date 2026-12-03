@@ -170,6 +170,36 @@ export class ReplyDecisionProcessor implements MailIntelligenceProcessor {
       throw new ReplyDecisionProcessorError("mail-missing", "mail-missing", false);
     }
 
+    // Auto-replies / vacation notices never require a reply: deterministic
+    // skip before the LLM call, so they drop out of needs-reply ranking.
+    if (mail.autoReplyReason) {
+      this.logger("reply-decision-skipped-auto-reply", {
+        emailId: job.emailId,
+        type: "replyDecision",
+        reason: mail.autoReplyReason,
+      });
+      return {
+        type: "replyDecision",
+        shouldReply: false,
+        reason: `auto-reply (${mail.autoReplyReason})`,
+        confidence: 1,
+        priorityScore: 0,
+        level: "low",
+        replyRequired: false,
+        signals: [],
+        _metadata: {
+          processor: "replyDecision",
+          version: REPLY_DECISION_PROCESSOR_VERSION,
+          model: this.model,
+          confidence: 1,
+          contextRefs: [],
+          createdAt: new Date(started).toISOString(),
+          durationMs: this.now() - started,
+          tokenUsage: { inputTokens: 0, outputTokens: 0 },
+        },
+      };
+    }
+
     // ── Signal extraction (deterministic, no LLM) ──────────────────
 
     // Try to fetch tags from result repository for category signal

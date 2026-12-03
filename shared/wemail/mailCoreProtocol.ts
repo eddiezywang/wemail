@@ -321,6 +321,8 @@ export interface MailCoreMessageSummary {
   hasAttachments: boolean;
   flags: MailFlags;
   snoozedUntil?: string;
+  isAutoReply?: boolean;
+  autoReplyUntil?: string;
   invoiceDetected?: boolean;
   invoiceStatusTag?: string;
   invoiceStatusState?: InvoiceMailState;

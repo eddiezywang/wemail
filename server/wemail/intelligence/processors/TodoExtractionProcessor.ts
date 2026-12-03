@@ -311,6 +311,29 @@ export class TodoExtractionProcessor implements MailIntelligenceProcessor {
     const mail = ctx.getMessage(job.emailId);
     if (!mail) throw new TodoExtractionProcessorError("mail-missing", false);
 
+    // Auto-replies are informational, never actionable — skip without an LLM
+    // call. Covers jobs enqueued before the fan-out exclusion existed.
+    if (mail.autoReplyReason) {
+      this.logger("todoExtraction-skipped-auto-reply", {
+        emailId: job.emailId,
+        type: "todoExtraction",
+        reason: mail.autoReplyReason,
+      });
+      return {
+        type: "todoExtraction",
+        todos: [],
+        _metadata: {
+          processor: "todoExtraction",
+          version: TODO_EXTRACTION_PROCESSOR_VERSION,
+          model: this.model,
+          contextRefs: [`email:${job.emailId}`],
+          createdAt: new Date(started).toISOString(),
+          durationMs: this.now() - started,
+          tokenUsage: { inputTokens: 0, outputTokens: 0 },
+        },
+      };
+    }
+
     let response;
     try {
       response = await this.llmClient.generate({

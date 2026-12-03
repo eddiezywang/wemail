@@ -2676,6 +2676,8 @@ export class MailDatabaseWriter {
     const normalizedSubject = normalizeSubject(message.subject);
     const sender = normalizeAddress(message.from.email);
     const senderName = message.from.name?.trim() || null;
+    const autoReplyReason = message.autoReplyReason ?? null;
+    const autoReplyUntil = message.autoReplyUntil ?? null;
     const rfcMessageId = normalizeRfcMessageId(message.messageId);
     const structuralFingerprint = sha256Text([
       normalizedSubject,
@@ -2762,10 +2764,11 @@ export class MailDatabaseWriter {
         INSERT INTO mail_messages (
           id, public_id, account_id, thread_id, rfc_message_id,
           normalized_subject, subject, snippet, sender_preview, sender_name, recipient_preview,
+          auto_reply_reason, auto_reply_until,
           sent_at_ms, received_at_ms, internal_date_ms, size_bytes,
           has_attachments, is_seen, is_flagged, importance,
           primary_folder_id, content_version, row_version
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, ?, ?, 1)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, ?, ?, 1)
       `).run(
         id,
         publicId,
@@ -2778,6 +2781,8 @@ export class MailDatabaseWriter {
         sender,
         senderName,
         this.recipientPreview(message),
+        autoReplyReason,
+        autoReplyUntil,
         sentAtMs,
         receivedAtMs,
         internalDateMs,
@@ -2833,6 +2838,7 @@ export class MailDatabaseWriter {
         UPDATE mail_messages SET
           thread_id = ?, rfc_message_id = COALESCE(?, rfc_message_id),
           normalized_subject = ?, subject = ?, snippet = ?, sender_preview = ?, sender_name = COALESCE(?, sender_name),
+          auto_reply_reason = COALESCE(?, auto_reply_reason), auto_reply_until = COALESCE(?, auto_reply_until),
           recipient_preview = ?, sent_at_ms = COALESCE(?, sent_at_ms),
           received_at_ms = ?, internal_date_ms = ?,
           has_attachments = ?, primary_folder_id = ?, deleted_at_ms = NULL,
@@ -2846,6 +2852,8 @@ export class MailDatabaseWriter {
         storedSnippet,
         sender,
         senderName,
+        autoReplyReason,
+        autoReplyUntil,
         this.recipientPreview(message),
         sentAtMs,
         receivedAtMs,

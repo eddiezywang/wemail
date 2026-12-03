@@ -110,6 +110,11 @@ export default function MessageSenderBar({
 					fallbackBcc={email.bcc}
 					delivery={email.delivery}
 				/>
+				{email.autoReplyUntil ? (
+					<div data-testid="message-auto-reply-until" className="mt-1 text-xs text-ink-3">
+						外出至 {formatDetailDate(email.autoReplyUntil)}
+					</div>
+				) : null}
 			</div>
 
 			<div

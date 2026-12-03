@@ -74,6 +74,8 @@ interface SummaryRow {
   is_seen: bigint;
   is_flagged: bigint;
   flags_bits: bigint;
+  auto_reply_reason: string | null;
+  auto_reply_until: string | null;
   folder_path: string | null;
   snoozed_until_ms: bigint | null;
 }
@@ -478,6 +480,8 @@ export class MailDatabaseQueryRepository {
         messages.has_attachments,
         messages.is_seen,
         messages.is_flagged,
+        messages.auto_reply_reason,
+        messages.auto_reply_until,
         COALESCE((SELECT flags_bits FROM mail_message_instances WHERE id = messages.primary_instance_id), 0) AS flags_bits,
         messages.snoozed_until_ms,
         folders.remote_path AS folder_path
@@ -769,6 +773,8 @@ export class MailDatabaseQueryRepository {
         messages.has_attachments,
         messages.is_seen,
         messages.is_flagged,
+        messages.auto_reply_reason,
+        messages.auto_reply_until,
         messages.snoozed_until_ms,
         COALESCE((SELECT flags_bits FROM mail_message_instances WHERE id = messages.primary_instance_id), 0) AS flags_bits,
         folders.remote_path AS folder_path
@@ -841,6 +847,8 @@ export class MailDatabaseQueryRepository {
       is_seen: bigint;
       is_flagged: bigint;
       snoozed_until_ms: bigint | null;
+      auto_reply_reason: string | null;
+      auto_reply_until: string | null;
       body_state: "missing" | "queued" | "fetching" | "ready" | "failed" | null;
       text_plain: string | null;
       html_sanitized: string | null;
@@ -926,6 +934,12 @@ export class MailDatabaseQueryRepository {
       },
       ...(row.snoozed_until_ms !== null
         ? { snoozedUntil: new Date(Number(row.snoozed_until_ms)).toISOString() }
+        : {}),
+      ...(row.auto_reply_reason !== null
+        ? {
+            autoReplyReason: row.auto_reply_reason,
+            ...(row.auto_reply_until !== null ? { autoReplyUntil: row.auto_reply_until } : {}),
+          }
         : {}),
       sync: {
         uid: Number(row.remote_uid ?? 0n),
@@ -1358,6 +1372,8 @@ export class MailDatabaseQueryRepository {
       ...(row.snoozed_until_ms !== null
         ? { snoozedUntil: new Date(Number(row.snoozed_until_ms)).toISOString() }
         : {}),
+      ...(row.auto_reply_reason !== null ? { isAutoReply: true } : {}),
+      ...(row.auto_reply_until !== null ? { autoReplyUntil: row.auto_reply_until } : {}),
     };
   }
 

@@ -1134,6 +1134,8 @@ export interface WemailMessageSummary {
 	receivedAt: string;
 	sentAt?: string;
 	hasAttachments: boolean;
+	isAutoReply?: boolean;
+	autoReplyUntil?: string;
 	invoiceDetected?: boolean;
 	invoiceStatusTag?: string | null;
 	invoiceStatusState?: InvoiceMailState | null;
@@ -1322,6 +1324,8 @@ function mapWemailMessage(
 			message.hasAttachments || hasDownloadableAttachments(attachments),
 		attachments,
 		...("snoozedUntil" in message && message.snoozedUntil ? { snoozedUntil: message.snoozedUntil } : {}),
+		isAutoReply: message.isAutoReply === true,
+		...(message.autoReplyUntil ? { autoReplyUntil: message.autoReplyUntil } : {}),
 	};
 }
 

@@ -575,3 +575,75 @@ test("open NO_OP registration produces no scene actions, and instances stay isol
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("auto-reply flag round-trips through writer and both read surfaces", () => {
+  // The list summary exposes isAutoReply/autoReplyUntil and the snapshot
+  // re-exposes the reason so processors (todo extraction / reply decision)
+  // can skip auto-replies without re-reading headers.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "wemail-auto-reply-"));
+  const db = createMailDatabase(path.join(directory, "wemail.sqlite"));
+  try {
+    const writer = new MailDatabaseWriter(db);
+    const now = new Date().toISOString();
+    writer.configureAccount({
+      account: {
+        id: "account-1",
+        emailAddress: "me@example.test",
+        imap: { host: "imap.example.test", port: 993, secure: true, username: "me@example.test" },
+        smtp: { host: "smtp.example.test", port: 465, secure: true, username: "me@example.test" },
+        createdAt: now,
+        updatedAt: now,
+      },
+      credentialRef: "credential:account-1",
+      credentialGeneration: 1,
+    });
+    const autoReply: MailMessage = {
+      id: "message-auto-reply",
+      accountId: "account-1",
+      folder: "INBOX",
+      messageId: "<vacation@example.test>",
+      from: { email: "boss@example.test" },
+      to: [{ email: "me@example.test" }],
+      cc: [],
+      bcc: [],
+      subject: "自动回复：外出",
+      snippet: "Out of office",
+      receivedAt: "2026-12-01T00:00:00.000Z",
+      hasAttachments: false,
+      attachments: [],
+      flags: { seen: false, flagged: false, answered: false, draft: false },
+      autoReplyReason: "autosubmit",
+      autoReplyUntil: "Dec 8",
+      sync: { uid: 3, uidValidity: 1, internalDate: "2026-12-01T00:00:00.000Z" },
+    };
+    const ordinary: MailMessage = {
+      ...autoReply,
+      id: "message-ordinary",
+      messageId: "<ordinary@example.test>",
+      subject: "Quarterly report",
+      snippet: "Report attached",
+      autoReplyReason: undefined,
+      autoReplyUntil: undefined,
+      sync: { uid: 4, uidValidity: 1, internalDate: "2026-12-01T00:00:00.000Z" },
+    };
+    writer.persistMetadata({ accountId: "account-1", origin: "bootstrap", messages: [autoReply, ordinary] });
+
+    const queries = new MailDatabaseQueryRepository(db);
+    const summaries = queries.list({ accountId: "account-1", allMail: true }).messages;
+    const summary = summaries.find((message) => message.id === autoReply.id);
+    assert.equal(summary?.isAutoReply, true);
+    assert.equal(summary?.autoReplyUntil, "Dec 8");
+    const plainSummary = summaries.find((message) => message.id === ordinary.id);
+    assert.equal(plainSummary?.isAutoReply, undefined);
+    assert.equal(plainSummary?.autoReplyUntil, undefined);
+
+    const snapshot = queries.getSnapshot(autoReply.id).message;
+    assert.equal(snapshot?.autoReplyReason, "autosubmit");
+    assert.equal(snapshot?.autoReplyUntil, "Dec 8");
+    const plainSnapshot = queries.getSnapshot(ordinary.id).message;
+    assert.equal(plainSnapshot?.autoReplyReason, undefined);
+  } finally {
+    db.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

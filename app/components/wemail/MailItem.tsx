@@ -40,6 +40,8 @@ export interface MailItemProps {
 	/** Present-and-past ⇒ row renders the 稍后回来 (back from later) label. */
 	snoozedUntil?: string;
 	unread?: boolean;
+	/** 自动回复 / 外出自动答复（MIME 头信号），复用现有 meta chip 样式。 */
+	isAutoReply?: boolean;
 	/** 内部模式关闭头像列（系统通知账号无品牌 icon）。 */
 	showAvatar?: boolean;
 	hasAttachment?: boolean;
@@ -139,6 +141,7 @@ function MailItemBase({
 	highlightTerms,
 	date,
 	snoozedUntil,
+	isAutoReply,
 	showAvatar = true,
 	unread,
 	hasAttachment,
@@ -160,7 +163,7 @@ function MailItemBase({
 	onClick,
 }: MailItemProps) {
 	const isCheckboxSelected = checkboxSelected ?? selected ?? false;
-	const hasSignals = Boolean(hasAttachment || aiStatus !== "none" || (tags && tags.length > 0));
+	const hasSignals = Boolean(hasAttachment || isAutoReply || aiStatus !== "none" || (tags && tags.length > 0));
 	const [isHovered, setIsHovered] = useState(false);
 	const senderLabel = useSenderLabel(senderKey ?? sender);
 
@@ -185,6 +188,15 @@ function MailItemBase({
 				{hasAttachment ? (
 					<span data-testid="mail-item-attachment" aria-label="含附件" className="text-ink-3">
 						<PaperclipIcon size={14} weight="regular" />
+					</span>
+				) : null}
+				{isAutoReply ? (
+					<span
+						data-testid="mail-item-auto-reply"
+						aria-label="自动回复"
+						className="shrink-0 rounded-full border border-edge px-1.5 text-meta leading-4 text-ink-3"
+					>
+						自动回复
 					</span>
 				) : null}
 				{aiStatus !== "none" ? (
@@ -401,6 +413,7 @@ function mailItemPropsEqual(prev: MailItemProps, next: MailItemProps): boolean {
 		prev.starred === next.starred &&
 		prev.unread === next.unread &&
 		prev.hasAttachment === next.hasAttachment &&
+		prev.isAutoReply === next.isAutoReply &&
 		prev.aiStatus === next.aiStatus &&
 		prev.accent === next.accent &&
 		prev.selectable === next.selectable &&

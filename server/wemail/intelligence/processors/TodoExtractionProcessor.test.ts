@@ -1018,3 +1018,28 @@ test("TODO_EXTRACTION_PROCESSOR_VERSION is at least 2 and shows up in _metadata"
 
   assert.equal(result._metadata?.version, TODO_EXTRACTION_PROCESSOR_VERSION);
 });
+
+test("TodoExtractionProcessor skips auto-replies without calling the LLM", async () => {
+  let llmCalled = false;
+  const processor = new TodoExtractionProcessor({
+    model: "gpt-4o-mini",
+    llmClient: fakeClient(async () => {
+      llmCalled = true;
+      return { text: JSON.stringify({ todos: [{ title: "Reply to vacation", confidence: 0.9 }] }), finishReason: "stop" };
+    }),
+    todos: makeMockTodoRepository(),
+  });
+  const result = (await processor.handle(
+    makeJob(),
+    makeCtx(makeMessage({
+      autoReplyReason: "autosubmit",
+      autoReplyUntil: "Dec 8",
+      subject: "自动回复：外出",
+      bodyText: "I am out of the office until Dec 8. Please prepare the Q3 deck by Friday.",
+    })),
+  )) as TodoExtractionResult;
+
+  assert.equal(llmCalled, false, "auto-reply must not reach the LLM");
+  assert.equal(result.type, "todoExtraction");
+  assert.deepEqual(result.todos, []);
+});

@@ -235,3 +235,18 @@ describe("MailItem sender avatar", () => {
 		});
 	});
 });
+	it("renders a quiet 自动回复 chip when isAutoReply is set", () => {
+		render(<MailItem {...baseProps} isAutoReply />);
+		const chips = screen.getAllByTestId("mail-item-auto-reply");
+		expect(chips.length).toBeGreaterThan(0);
+		for (const chip of chips) {
+			expect(chip).toHaveTextContent("自动回复");
+			expect(chip.className).toMatch(/border-edge/);
+		}
+		expect(screen.getByTestId("mail-item")).not.toHaveTextContent("外出至");
+	});
+
+	it("omits the auto-reply chip for ordinary mail", () => {
+		render(<MailItem {...baseProps} />);
+		expect(screen.queryByTestId("mail-item-auto-reply")).toBeNull();
+	});

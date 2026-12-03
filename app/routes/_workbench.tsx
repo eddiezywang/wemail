@@ -2123,6 +2123,7 @@ export function MessageListView({
 								starred={isEmailStarred(row.email)}
 								onToggleStar={toggleStar}
 								snoozedUntil={row.email.snoozedUntil}
+								isAutoReply={row.email.isAutoReply === true}
 								onClick={handleSelectEmail}
 								showAvatar={!simple}
 								highlightTerms={highlightTerms}

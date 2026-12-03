@@ -60,6 +60,8 @@ export interface Email {
 	hasAttachments?: boolean;
 	snippet?: string | null;
 	snoozedUntil?: string;
+	isAutoReply?: boolean;
+	autoReplyUntil?: string;
 	invoiceDetected?: boolean;
 	invoiceStatusTag?: string | null;
 	invoiceStatusState?: import("../../shared/wemail/invoice").InvoiceMailState | null;
